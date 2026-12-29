@@ -25,5 +25,6 @@ while todo:
         if real not in done:
             done[real] = f"libdep{len(done)}.so"; shutil.copy(real, jni / done[real])
         libs[f.name] = done[real]
+pathlib.Path("app/src/main/assets").mkdir(parents=True, exist_ok=True)
 pathlib.Path("app/src/main/assets/libs.txt").write_text("".join(f"{k} {v}\n" for k, v in libs.items()))
 print("Fetched", index["nodejs-lts"]["Version"])
