@@ -1,13 +1,16 @@
-"""Download Termux's arm64 Node.js and its libraries into the app. Needs dpkg-deb."""
+"""Download Termux's arm64 Node.js, Nginx, PHP-FPM and libraries into the app. Needs dpkg-deb."""
 import hashlib, pathlib, shutil, subprocess, tempfile, urllib.request
 BASE = "https://packages.termux.dev/apt/termux-main/"
+BINS = {"nodejs-lts": ("bin/node", "libnode.so"), "nginx": ("bin/nginx", "libnginx.so"),
+        "php-fpm": ("bin/php-fpm", "libphpfpm.so")}
 jni = pathlib.Path("app/src/main/jniLibs/arm64-v8a"); jni.mkdir(parents=True, exist_ok=True)
+assets = pathlib.Path("app/src/main/assets"); assets.mkdir(parents=True, exist_ok=True)
 get = lambda p: urllib.request.urlopen(BASE + p).read()
 index = {}
 for block in get("dists/stable/main/binary-aarch64/Packages").decode().split("\n\n"):
     d = dict(l.split(": ", 1) for l in block.splitlines() if ": " in l and l[0] != " ")
     if d: index[d["Package"]] = d
-todo, seen, libs, done = ["nodejs-lts"], set(), {}, {}
+todo, seen, libs, done = list(BINS), set(), {}, {}
 while todo:
     name = todo.pop()
     if name in seen or name not in index: continue
@@ -18,13 +21,12 @@ while todo:
     tmp = pathlib.Path(tempfile.mkdtemp()); (tmp / "p.deb").write_bytes(data)
     subprocess.run(["dpkg-deb", "-x", tmp / "p.deb", tmp / "x"], check=True)
     usr = tmp / "x/data/data/com.termux/files/usr"
-    if name == "nodejs-lts": shutil.copy(usr / "bin/node", jni / "libnode.so")
+    if name in BINS: shutil.copy(usr / BINS[name][0], jni / BINS[name][1])
     for f in (usr / "lib").glob("*.so*"):
         real = f.resolve()
         if not real.is_file(): continue
         if real not in done:
             done[real] = f"libdep{len(done)}.so"; shutil.copy(real, jni / done[real])
         libs[f.name] = done[real]
-pathlib.Path("app/src/main/assets").mkdir(parents=True, exist_ok=True)
-pathlib.Path("app/src/main/assets/libs.txt").write_text("".join(f"{k} {v}\n" for k, v in libs.items()))
-print("Fetched", index["nodejs-lts"]["Version"])
+(assets / "libs.txt").write_text("".join(f"{k} {v}\n" for k, v in libs.items()))
+for n in BINS: print(n, index[n]["Version"])
