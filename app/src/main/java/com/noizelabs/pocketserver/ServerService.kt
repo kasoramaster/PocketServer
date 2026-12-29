@@ -17,7 +17,7 @@ object Server {
 }
 
 class ServerService : Service() {
-    private var process: Process? = null
+    private var process: java.lang.Process? = null
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
