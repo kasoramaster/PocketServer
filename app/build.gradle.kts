@@ -8,7 +8,7 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "com.noizelabs.pocketserver"
-        minSdk = 26; targetSdk = 35; versionCode = 4; versionName = "0.4"
+        minSdk = 26; targetSdk = 35; versionCode = 5; versionName = "0.5"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {

@@ -48,3 +48,4 @@ shutil.make_archive(str(assets / "npm"), "zip", deb("npm") / "lib/node_modules/n
 urllib.request.urlretrieve("https://getcomposer.org/download/latest-stable/composer.phar", assets / "composer.phar")
 shutil.make_archive(str(assets / "mariadb"), "zip", deb("mariadb") / "share/mariadb")
 urllib.request.urlretrieve("https://github.com/vrana/adminer/releases/download/v6.3.4/adminer-6.3.4.php", assets / "adminer.php")
+urllib.request.urlretrieve("https://files.phpmyadmin.net/phpMyAdmin/5.2.3/phpMyAdmin-5.2.3-all-languages.zip", assets / "pma.zip")
