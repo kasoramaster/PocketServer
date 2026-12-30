@@ -77,6 +77,22 @@ fun dbPassword(c: android.content.Context): String {
 
 class ServerService : Service() {
     private var preparing = false
+    private fun mode() = getSharedPreferences("perf", 0).getInt("mode", 1)
+
+    private val ticker = object : Runnable {
+        var minute = 0
+        override fun run() {
+            minute++
+            getSharedPreferences("jobs", 0).getString("list", "")!!.lines().forEach {
+                val job = it.split("|", limit = 3)
+                val every = job[0].trim().toIntOrNull() ?: 0
+                if (job.size == 3 && every > 0 && minute % every == 0) shell(applicationContext, job[2], job[1].trim())
+            }
+            Server.main.postDelayed(this, 60_000)
+        }
+    }
+
+    override fun onCreate() { super.onCreate(); Server.main.postDelayed(ticker, 60_000) }
 
     private fun dbArgs() = arrayOf("${applicationInfo.nativeLibraryDir}/libmariadbd.so", "--no-defaults",
         "--datadir=$filesDir/mysql-data", "--lc-messages-dir=$filesDir/mariadb",
@@ -125,7 +141,7 @@ class ServerService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         startForeground(1, Notification.Builder(this, "server").setSmallIcon(R.drawable.ic_logo)
             .setContentTitle("PocketServer is running").setContentIntent(open).build())
-        if (wake == null) wake = getSystemService(PowerManager::class.java)
+        if (wake == null && mode() > 0) wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketserver:run").apply { acquire() }
 
         if (intent == null) listOf("mariadb", "nginx", "apache", "lighttpd", "node").forEach {   // restarted by Android
@@ -185,9 +201,9 @@ class ServerService : Service() {
                         [www]
                         listen = 127.0.0.1:9000
                         pm = static
-                        pm.max_children = 2
+                        pm.max_children = ${listOf(1, 2, 4)[mode()]}
                         catch_workers_output = yes
-                    """), "-d", "opcache.enable=0", "-d", "sys_temp_dir=$tmp", "-d", "session.save_path=$tmp")
+                    """), "-d", "mysqli.default_socket=$filesDir/mysql.sock", "-d", "pdo_mysql.default_socket=$filesDir/mysql.sock", "-d", "opcache.enable=0", "-d", "sys_temp_dir=$tmp", "-d", "session.save_path=$tmp")
                 "nginx" -> run(dir, "$native/libnginx.so", "-p", dir.path, "-e", "stderr", "-c", conf("""
                     daemon off; master_process off; pid $dir/pid; error_log stderr;
                     events { worker_connections 64; }
@@ -271,6 +287,7 @@ class ServerService : Service() {
     }
 
     override fun onDestroy() {
+        Server.main.removeCallbacks(ticker)
         groups.values.flatten().forEach { it.destroy() }
         groups.clear(); Server.running.clear()
         wake?.release(); wake = null

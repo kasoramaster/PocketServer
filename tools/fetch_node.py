@@ -1,7 +1,7 @@
 """Download Termux's arm64 Node.js, Nginx, PHP-FPM and libraries into the app. Needs dpkg-deb."""
 import hashlib, pathlib, shutil, subprocess, tempfile, urllib.request
 BASE = "https://packages.termux.dev/apt/termux-main/"
-BINS = {"mariadb": ("bin/mariadbd", "libmariadbd.so"), "php": ("bin/php", "libphp.so"), "nodejs-lts": ("bin/node", "libnode.so"), "nginx": ("bin/nginx", "libnginx.so"),
+BINS = {"git": ("bin/git", "libgit.so"), "mariadb": ("bin/mariadbd", "libmariadbd.so"), "php": ("bin/php", "libphp.so"), "nodejs-lts": ("bin/node", "libnode.so"), "nginx": ("bin/nginx", "libnginx.so"),
         "php-fpm": ("bin/php-fpm", "libphpfpm.so"),
         "apache2": ("bin/httpd", "libhttpd.so"), "lighttpd": ("sbin/lighttpd", "liblighttpd.so")}
 jni = pathlib.Path("app/src/main/jniLibs/arm64-v8a"); jni.mkdir(parents=True, exist_ok=True)
@@ -49,3 +49,4 @@ urllib.request.urlretrieve("https://getcomposer.org/download/latest-stable/compo
 shutil.make_archive(str(assets / "mariadb"), "zip", deb("mariadb") / "share/mariadb")
 urllib.request.urlretrieve("https://github.com/vrana/adminer/releases/download/v6.3.4/adminer-6.3.4.php", assets / "adminer.php")
 urllib.request.urlretrieve("https://files.phpmyadmin.net/phpMyAdmin/5.2.3/phpMyAdmin-5.2.3-all-languages.zip", assets / "pma.zip")
+shutil.copy(deb("git") / "libexec/git-core/git-remote-http", jni / "libgitremote.so")

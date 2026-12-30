@@ -120,11 +120,16 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         Title("Settings", "Configure your PocketServer environment.")
                         Item("Storage", "Allow access to pockethtdocs") { allowFiles() }
-                        Item("Performance mode", "Allow background running") { allowBackground() }
+                        val perf = getSharedPreferences("perf", MODE_PRIVATE)
+                        var mode by remember { mutableIntStateOf(perf.getInt("mode", 1)) }
+                        Item("Performance mode", listOf("Battery saver", "Balanced", "Performance")[mode] + ". Tap to change, then stop all") {
+                            mode = (mode + 1) % 3; perf.edit().putInt("mode", mode).apply()
+                        }
+                        Item("Background running", "Exempt from battery limits") { allowBackground() }
                         Item("Network & ports", "Edit ports on the Servers tab") { tab = 1 }
                         Item("Appearance", "Green and black") {}
                         Item("Runtime preferences", "PHP switching not built yet") {}
-                        Item("About PocketServer", "Version 0.5 · Noize Labs") {}
+                        Item("About PocketServer", "Version 0.6 · Noize Labs") {}
                     }
                 }
             }
@@ -218,17 +223,24 @@ class MainActivity : ComponentActivity() {
     @Composable
     fun Tools() {
         Title("Developer tools", "Everything you need in one place.")
-        Item("phpMyAdmin", "Manage SQL databases, choose the server at login") { installPma() }
-        Item("Adminer", "Start MariaDB and a web server first") { open("adminer/index.php") }
+        var tool by remember { mutableStateOf("") }
         val board = androidx.compose.ui.platform.LocalClipboardManager.current
         fun copy(t: String) = board.setText(androidx.compose.ui.text.AnnotatedString(t))
-        Item("Database password", "User admin. Tap to copy") { copy(dbPassword(applicationContext)) }
-        var folder by remember { mutableStateOf("") }
-        var command by remember { mutableStateOf("composer install") }
-        OutlinedTextField(folder, { folder = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Project folder") }, singleLine = true)
-        OutlinedTextField(command, { command = it }, Modifier.fillMaxWidth(), label = { Text("npm or composer command") }, singleLine = true)
-        Button({ tool(applicationContext, command, folder) }, Modifier.fillMaxWidth()) { Text("Run command") }
-        Item("Scheduler, file manager, terminal, Git, No-IP", "Not built yet") {}
+        if (tool != "") {
+            TextButton({ tool = "" }) { Text("All tools") }
+            when (tool) {
+                "File manager" -> FileManager()
+                "Terminal" -> Terminal(applicationContext, false)
+                "Git" -> Terminal(applicationContext, true)
+                "Scheduler" -> Scheduler(applicationContext)
+                else -> NoIp(applicationContext)
+            }
+        } else {
+            Item("phpMyAdmin", "Choose the database server at login") { installPma() }
+            Item("Adminer", "Start MariaDB and a web server first") { open("adminer/index.php") }
+            Item("Database password", "User admin. Tap to copy") { copy(dbPassword(applicationContext)) }
+            listOf("File manager", "Terminal", "Git", "Scheduler", "No-IP").forEach { n -> Item(n, "Open") { tool = n } }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Logs, newest first", Modifier.weight(1f), color = Color.White)
             TextButton({ copy(Server.logs.joinToString("\n")) }) { Text("Copy") }
