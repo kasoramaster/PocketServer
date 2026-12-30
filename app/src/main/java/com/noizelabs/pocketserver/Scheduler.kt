@@ -65,15 +65,16 @@ private fun Toggle(label: String, on: Boolean, change: (Boolean) -> Unit) =
     }
 
 @Composable
-private fun Browser(ext: String, pick: (File?) -> Unit) {
+fun Browser(ext: String, pick: (File?) -> Unit) {
     val top = Environment.getExternalStorageDirectory()
     var dir by remember { mutableStateOf(top) }
     Text(dir.path, color = Muted)
     Row {
         TextButton({ pick(null) }) { Text("Cancel") }
+        if (ext == "") TextButton({ pick(dir) }) { Text("Use this folder") }
         if (dir != top) TextButton({ dir = dir.parentFile!! }) { Text("Up") }
     }
-    dir.listFiles().orEmpty().filter { it.isDirectory || it.extension == ext }.sortedWith(compareBy({ it.isFile }, { it.name }))
+    dir.listFiles().orEmpty().filter { it.isDirectory || (ext != "" && it.extension == ext) }.sortedWith(compareBy({ it.isFile }, { it.name }))
         .forEach { f -> TextButton({ if (f.isDirectory) dir = f else pick(f) }) { Text(if (f.isDirectory) "${f.name}/" else f.name) } }
 }
 

@@ -52,7 +52,13 @@ fun PhpScreen(c: Context) {
         "mail" -> Mail(c)
         "log", "maillog" -> {
             val f = if (page == "log") File(c.filesDir, "run/php/server.log") else File(htdocs(), "outbox/mail.log")
-            Text(if (f.exists()) f.readLines().takeLast(200).joinToString("\n").ifEmpty { "Log is empty" } else "Log is empty", color = Green, fontSize = 11.sp)
+            var body by remember(page) { mutableStateOf(if (f.exists()) f.readLines().takeLast(200).joinToString("\n") else "") }
+            val board = androidx.compose.ui.platform.LocalClipboardManager.current
+            Row {
+                TextButton({ board.setText(androidx.compose.ui.text.AnnotatedString(body)) }) { Text("Copy") }
+                TextButton({ if (f.exists()) f.writeText(""); body = "" }) { Text("Clear") }
+            }
+            Text(body.ifEmpty { "Log is empty" }, color = Green, fontSize = 11.sp)
         }
         else -> {
             Row(verticalAlignment = Alignment.CenterVertically) {

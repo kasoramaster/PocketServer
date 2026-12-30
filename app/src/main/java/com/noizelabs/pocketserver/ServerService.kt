@@ -77,6 +77,7 @@ fun dbPassword(c: android.content.Context): String {
 
 class ServerService : Service() {
     private var preparing = false
+    private var ftp: org.apache.ftpserver.FtpServer? = null
     private fun mode() = getSharedPreferences("perf", 0).getInt("mode", 1)
 
     private fun wanted() = getSharedPreferences("wanted", MODE_PRIVATE)
@@ -161,7 +162,7 @@ class ServerService : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketserver:run").apply { acquire() }
 
         showBubble(this)
-        if (intent == null) listOf("mariadb", "nginx", "apache", "lighttpd", "node", "python", "redis").forEach {   // restarted by Android
+        if (intent == null) listOf("mariadb", "nginx", "apache", "lighttpd", "node", "python", "redis", "ftp").forEach {   // restarted by Android
             val port = prefs.getInt(it, 0); if (port > 0) start(it, port)
         } else {
             val name = intent.getStringExtra("name")!!
@@ -175,6 +176,13 @@ class ServerService : Service() {
 
     private fun start(name: String, port: Int) {
         if (name in groups) return
+        if (name == "ftp") {
+            try {
+                ftp = startFtp(this, port); groups[name] = emptyList(); Server.running.add(name)
+                prefs.edit().putInt(name, port).apply(); Server.log("ftp: listening on port $port")
+            } catch (e: Exception) { Server.log("ftp: couldn't start: ${e.message}") }
+            return
+        }
         if (name == "mariadb" && !File(filesDir, "mysql-data/ready").exists()) {
             if (!preparing) prepareDb(port)
             return
@@ -310,6 +318,7 @@ class ServerService : Service() {
     }
 
     private fun stop(name: String) {
+        if (name == "ftp") { ftp?.stop(); ftp = null }
         groups.remove(name)?.forEach { it.destroy() }
         Server.running.remove(name)
         prefs.edit().remove(name).apply()
@@ -317,6 +326,7 @@ class ServerService : Service() {
     }
 
     override fun onDestroy() {
+        ftp?.stop()
         hideBubble(this)
         Server.main.removeCallbacks(ticker)
         groups.values.flatten().forEach { it.destroy() }

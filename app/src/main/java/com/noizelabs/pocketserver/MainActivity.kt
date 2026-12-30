@@ -214,8 +214,10 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     fun Servers() {
+        if (detail == "ftp") { FtpScreen(this); return }
         if (detail == "php") { PhpScreen(this); return }
         if (detail != "") { ServerScreen(detail); return }
+        Item("FTP", "Users, port and access") { detail = "ftp" }
         Item("PHP", "Version, console, configuration and logs") { detail = "php" }
         Title("Servers", "Manage your local services independently.")
         services.forEach { Service(it.first, true) }
