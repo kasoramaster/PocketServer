@@ -15,7 +15,7 @@ fun caFile(c: Context) = File(c.filesDir, "ca.pem").apply {
         it.readText().substringBefore("-----END CERTIFICATE-----") + "-----END CERTIFICATE-----" })
 }
 
-fun shell(c: Context, command: String, folder: String) = thread {
+fun shell(c: Context, command: String, folder: String, sink: (String) -> Unit = { Server.log(it) }) = thread {
     try {
         val dir = File(htdocs(), folder)
         require(!folder.contains("..") && dir.isDirectory) { "No folder $folder" }
@@ -46,7 +46,7 @@ fun shell(c: Context, command: String, folder: String) = thread {
             "GIT_CONFIG_KEY_0" to "safe.directory", "GIT_CONFIG_VALUE_0" to "*"))
         Server.log("$ $command")
         val p = builder.start()
-        p.inputStream.bufferedReader().forEachLine { Server.log(it) }
+        p.inputStream.bufferedReader().forEachLine { sink(it) }
         Server.log("exit ${p.waitFor()}")
     } catch (e: Exception) { Server.log("Command failed: ${e.message}") }
 }
@@ -101,15 +101,6 @@ fun FileManager() {
         if (name.endsWith("/")) f.mkdirs() else f.createNewFile()
         name = ""
     } }) { Text("Create") }
-}
-
-@Composable
-fun Scheduler(c: Context) {
-    val prefs = c.getSharedPreferences("jobs", 0)
-    var jobs by remember { mutableStateOf(prefs.getString("list", "")!!) }
-    Text("One job per line: minutes|folder|command\nRuns only while a server is running.", color = Muted)
-    Field(jobs, "Example: 15|mysite|php cron.php") { jobs = it }
-    Button({ prefs.edit().putString("list", jobs).apply(); Server.log("Jobs saved") }) { Text("Save jobs") }
 }
 
 @Composable

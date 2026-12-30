@@ -79,20 +79,37 @@ class ServerService : Service() {
     private var preparing = false
     private fun mode() = getSharedPreferences("perf", 0).getInt("mode", 1)
 
+    private fun wanted() = getSharedPreferences("wanted", MODE_PRIVATE)
+    private fun idle() = groups.isEmpty() && !preparing && !(wanted().all.isNotEmpty() &&
+        getSharedPreferences("jobs", 0).getBoolean("on", true) && jobs(this).any { it.getString("action") == "keep" && it.getBoolean("active") })
+
     private val ticker = object : Runnable {
-        var minute = 0
         override fun run() {
-            minute++
-            getSharedPreferences("jobs", 0).getString("list", "")!!.lines().forEach {
-                val job = it.split("|", limit = 3)
-                val every = job[0].trim().toIntOrNull() ?: 0
-                if (job.size == 3 && every > 0 && minute % every == 0) shell(applicationContext, job[2], job[1].trim())
+            Server.main.postDelayed(this, 60_000 - System.currentTimeMillis() % 60_000 + 200)
+            val prefs = getSharedPreferences("jobs", 0)
+            if (!prefs.getBoolean("on", true)) return
+            val now = java.util.Calendar.getInstance()
+            jobs(this@ServerService).forEach { job ->
+                if (!job.getBoolean("active") || !runCatching { due(job.getString("cron"), now) }.getOrDefault(false)) return@forEach
+                val logging = prefs.getBoolean("log", true)
+                val action = job.getString("action")
+                if (logging) jobLog(applicationContext, "ran: $action ${job.getString("command")}")
+                when (action) {
+                    "keep" -> wanted().all.forEach { (n, port) -> if (n !in groups) start(n, port as Int) }
+                    "restart" -> groups.keys.filter { it != "php" }.forEach { n ->
+                        val port = this@ServerService.prefs.getInt(n, 0)
+                        stop(n); Server.main.postDelayed({ start(n, port) }, 2000)
+                    }
+                    else -> shell(applicationContext, job.getString("command"), "") { line ->
+                        Server.log(line)
+                        if (logging && job.getBoolean("output")) jobLog(applicationContext, line)
+                    }
+                }
             }
-            Server.main.postDelayed(this, 60_000)
         }
     }
 
-    override fun onCreate() { super.onCreate(); Server.main.postDelayed(ticker, 60_000) }
+    override fun onCreate() { super.onCreate(); Server.main.postDelayed(ticker, 60_000 - System.currentTimeMillis() % 60_000) }
 
     private fun dbArgs() = listOf("--no-defaults", "--datadir=$filesDir/mysql-data",
         "--lc-messages-dir=$filesDir/mariadb", "--character-sets-dir=$filesDir/mariadb/charsets",
@@ -125,7 +142,7 @@ class ServerService : Service() {
             Server.main.post {
                 preparing = false
                 if (File(data, "ready").exists()) start("mariadb", port)
-                if (groups.isEmpty()) stopSelf()
+                if (idle()) stopSelf()
             }
         }
     }
@@ -149,9 +166,10 @@ class ServerService : Service() {
         } else {
             val name = intent.getStringExtra("name")!!
             val port = intent.getIntExtra("port", 0)
-            if (port > 0) start(name, port) else stop(name)
+            if (port > 0) { wanted().edit().putInt(name, port).apply(); start(name, port) }
+            else { wanted().edit().remove(name).apply(); stop(name) }
         }
-        if (groups.isEmpty() && !preparing) stopSelf()
+        if (idle()) stopSelf()
         return START_STICKY
     }
 
@@ -280,7 +298,7 @@ class ServerService : Service() {
                     Server.main.post {
                         if (groups[name] === started) {
                             Server.log("$name: a process exited with code $code"); stop(name)
-                            if (groups.isEmpty()) stopSelf()
+                            if (idle()) stopSelf()
                         }
                     }
                 }
