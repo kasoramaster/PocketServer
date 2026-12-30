@@ -142,9 +142,8 @@ class MainActivity : ComponentActivity() {
                         Item("Background running", "Exempt from battery limits") { allowBackground() }
                         Item("Network & ports", "Edit ports on the Servers tab") { tab = 1 }
                         Item("Appearance", "Green and black") {}
-                        PhpPicker(applicationContext)
                         Item("Check for updates", "Looks at GitHub Releases") { checkUpdate(applicationContext) { _, url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
-                        Item("About PocketServer", "Version 1.0 · Noize Labs") {}
+                        Item("About PocketServer", "Version 1.1 · Noize Labs") {}
                     }
                 }
             }

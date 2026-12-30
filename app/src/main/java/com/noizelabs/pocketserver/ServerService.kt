@@ -94,18 +94,18 @@ class ServerService : Service() {
 
     override fun onCreate() { super.onCreate(); Server.main.postDelayed(ticker, 60_000) }
 
-    private fun dbArgs() = listOf("--no-defaults", "--datadir=$filesDir/mysql-data${dbId(this)}",
-        "--lc-messages-dir=$filesDir/mariadb${dbId(this)}", "--character-sets-dir=$filesDir/mariadb${dbId(this)}/charsets",
+    private fun dbArgs() = listOf("--no-defaults", "--datadir=$filesDir/mysql-data",
+        "--lc-messages-dir=$filesDir/mariadb", "--character-sets-dir=$filesDir/mariadb/charsets",
         "--tmpdir=$cacheDir")
 
     private fun prepareDb(port: Int) {
         preparing = true
         Server.log("mariadb: creating database, first run only")
         thread {
-            val data = File(filesDir, "mysql-data${dbId(this)}")
+            val data = File(filesDir, "mysql-data")
             try {
-                val share = File(filesDir, "mariadb${dbId(this)}")
-                java.util.zip.ZipInputStream(assets.open(if (dbId(this) == "") "mariadb.zip" else "my${dbId(this)}.zip")).use { zip ->
+                val share = File(filesDir, "mariadb")
+                java.util.zip.ZipInputStream(assets.open("mariadb.zip")).use { zip ->
                     generateSequence { zip.nextEntry }.filter { !it.isDirectory }.forEach {
                         val out = File(share, it.name); out.parentFile!!.mkdirs()
                         out.outputStream().use { o -> zip.copyTo(o) }
@@ -157,7 +157,7 @@ class ServerService : Service() {
 
     private fun start(name: String, port: Int) {
         if (name in groups) return
-        if (name == "mariadb" && !File(filesDir, "mysql-data${dbId(this)}/ready").exists()) {
+        if (name == "mariadb" && !File(filesDir, "mysql-data/ready").exists()) {
             if (!preparing) prepareDb(port)
             return
         }
@@ -205,7 +205,7 @@ class ServerService : Service() {
                     assets.open("router.js").use { i -> router.outputStream().use { i.copyTo(it) } }
                     run(dir, "$native/libnode.so", router.path, root)
                 }
-                "php" -> run(dir, "$native/${phpFpm(this)}", "-n", "-F", "-p", dir.path, "-y",
+                "php" -> run(dir, "$native/libphpfpm.so", "-n", "-F", "-p", dir.path, "-y",
                     conf("""
                         [global]
                         error_log = $log
