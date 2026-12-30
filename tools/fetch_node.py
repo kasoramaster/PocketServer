@@ -52,7 +52,7 @@ urllib.request.urlretrieve("https://files.phpmyadmin.net/phpMyAdmin/5.2.3/phpMyA
 shutil.copy(deb("git") / "libexec/git-core/git-remote-http", jni / "libgitremote.so")
 lib = next((deb("python") / "lib").glob("python3.*"))
 shutil.rmtree(lib / "test", ignore_errors=True)
-shutil.copytree(deb("python-pip") / "lib" / lib.name, lib, dirs_exist_ok=True)
+shutil.copytree(deb("python-pip") / "lib" / lib.name, lib, dirs_exist_ok=True, ignore_dangling_symlinks=True)
 shutil.make_archive(str(assets / "python"), "zip", lib.parent, lib.name)
 for src, out in (("mariadb", "libmariadbcli.so"), ("mariadb-dump", "libmariadbdump.so")):
     shutil.copy(deb("mariadb") / "bin" / src, jni / out)
