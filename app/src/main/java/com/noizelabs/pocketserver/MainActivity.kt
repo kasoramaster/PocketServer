@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
     fun App() {
         var tab by remember { mutableIntStateOf(0) }
         openServers = { tab = 1 }
+        UpdateDialog(this)
         val notify = rememberLauncherForActivityResult(RequestPermission()) {}
         LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notify.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
         Scaffold(containerColor = Color.Black, contentWindowInsets = WindowInsets.safeDrawing, bottomBar = {
@@ -142,7 +143,8 @@ class MainActivity : ComponentActivity() {
                         Item("Network & ports", "Edit ports on the Servers tab") { tab = 1 }
                         Item("Appearance", "Green and black") {}
                         PhpPicker(applicationContext)
-                        Item("About PocketServer", "Version 0.9 · Noize Labs") {}
+                        Item("Check for updates", "Looks at GitHub Releases") { checkUpdate(applicationContext) { _, url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+                        Item("About PocketServer", "Version 1.0 · Noize Labs") {}
                     }
                 }
             }

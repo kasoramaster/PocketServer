@@ -94,18 +94,18 @@ class ServerService : Service() {
 
     override fun onCreate() { super.onCreate(); Server.main.postDelayed(ticker, 60_000) }
 
-    private fun dbArgs() = arrayOf("${applicationInfo.nativeLibraryDir}/libmariadbd.so", "--no-defaults",
-        "--datadir=$filesDir/mysql-data", "--lc-messages-dir=$filesDir/mariadb",
-        "--character-sets-dir=$filesDir/mariadb/charsets", "--tmpdir=$cacheDir")
+    private fun dbArgs() = listOf("--no-defaults", "--datadir=$filesDir/mysql-data${dbId(this)}",
+        "--lc-messages-dir=$filesDir/mariadb${dbId(this)}", "--character-sets-dir=$filesDir/mariadb${dbId(this)}/charsets",
+        "--tmpdir=$cacheDir")
 
     private fun prepareDb(port: Int) {
         preparing = true
         Server.log("mariadb: creating database, first run only")
         thread {
-            val data = File(filesDir, "mysql-data")
+            val data = File(filesDir, "mysql-data${dbId(this)}")
             try {
-                val share = File(filesDir, "mariadb")
-                java.util.zip.ZipInputStream(assets.open("mariadb.zip")).use { zip ->
+                val share = File(filesDir, "mariadb${dbId(this)}")
+                java.util.zip.ZipInputStream(assets.open(if (dbId(this) == "") "mariadb.zip" else "my${dbId(this)}.zip")).use { zip ->
                     generateSequence { zip.nextEntry }.filter { !it.isDirectory }.forEach {
                         val out = File(share, it.name); out.parentFile!!.mkdirs()
                         out.outputStream().use { o -> zip.copyTo(o) }
@@ -113,10 +113,9 @@ class ServerService : Service() {
                 }
                 data.deleteRecursively(); data.mkdirs()
                 val sql = "create database if not exists mysql;\nuse mysql;\nSET @auth_root_socket=NULL;\n" +
-                    listOf("mariadb_system_tables.sql", "mariadb_performance_tables.sql", "mariadb_system_tables_data.sql")
-                        .joinToString("\n") { File(share, it).readText() }
-                val builder = ProcessBuilder(*dbArgs(), "--bootstrap").redirectErrorStream(true)
-                builder.environment()["LD_LIBRARY_PATH"] = linkLibs(this).path
+                    listOf("system_tables", "performance_tables", "system_tables_data").joinToString("\n") { n ->
+                        (File(share, "mariadb_$n.sql").takeIf { it.exists() } ?: File(share, "mysql_$n.sql")).readText() }
+                val builder = dbProcess(this, "d", dbArgs() + "--bootstrap").redirectErrorStream(true)
                 val p = builder.start()
                 thread { runCatching { p.outputStream.bufferedWriter().use { it.write(sql) } } }
                 p.inputStream.bufferedReader().forEachLine { Server.log("mariadb: $it") }
@@ -158,7 +157,7 @@ class ServerService : Service() {
 
     private fun start(name: String, port: Int) {
         if (name in groups) return
-        if (name == "mariadb" && !File(filesDir, "mysql-data/ready").exists()) {
+        if (name == "mariadb" && !File(filesDir, "mysql-data${dbId(this)}/ready").exists()) {
             if (!preparing) prepareDb(port)
             return
         }
@@ -198,8 +197,8 @@ class ServerService : Service() {
                         "CREATE USER IF NOT EXISTS 'root'@'localhost';\nALTER USER 'root'@'localhost' IDENTIFIED BY '';\nGRANT ALL ON *.* TO 'root'@'localhost' WITH GRANT OPTION;\n")
                     val web = File(htdocs(), "adminer").apply { mkdirs() }
                     assets.open("adminer.php").use { i -> File(web, "index.php").outputStream().use { i.copyTo(it) } }
-                    run(dir, *dbArgs(), "--port=$port", "--bind-address=127.0.0.1", "--skip-name-resolve",
-                        "--socket=$filesDir/mysql.sock", "--init-file=$init")
+                    started.add(dbProcess(this, "d", dbArgs() + listOf("--port=$port", "--bind-address=127.0.0.1",
+                        "--skip-name-resolve", "--socket=$filesDir/mysql.sock", "--init-file=$init")).redirectErrorStream(true).start())
                 }
                 "node" -> {
                     val router = File(dir, "router.js")
