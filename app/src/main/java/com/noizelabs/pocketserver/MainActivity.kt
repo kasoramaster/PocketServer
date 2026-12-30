@@ -98,17 +98,22 @@ class MainActivity : ComponentActivity() {
             }
             item { OutlinedButton({ allowFiles() }, Modifier.fillMaxWidth()) { Text("Allow file access (pockethtdocs)") } }
             item { OutlinedButton({ allowBackground() }, Modifier.fillMaxWidth()) { Text("Allow background running") } }
+            item { Card("mariadb", "MariaDB", 3306) }
+            item {
+                val board = androidx.compose.ui.platform.LocalClipboardManager.current
+                TextButton({ board.setText(androidx.compose.ui.text.AnnotatedString(dbPassword(applicationContext))) }) { Text("Copy database password (user: admin)") }
+            }
             item { Card("nginx", "Nginx + PHP", 8080) }
             item { Card("apache", "Apache + PHP", 8081) }
             item { Card("lighttpd", "lighttpd + PHP", 8082) }
             item { Card("node", "Node.js", 3000) }
             item {
                 var folder by remember { mutableStateOf("") }
-                OutlinedTextField(folder, { folder = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Project folder") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("npm", "composer").forEach { name ->
-                        OutlinedButton({ tool(applicationContext, name, folder) }, Modifier.weight(1f)) { Text("$name install") }
-                    }
+                var command by remember { mutableStateOf("composer install") }
+                Column {
+                    OutlinedTextField(folder, { folder = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Project folder (blank = pockethtdocs)") }, singleLine = true)
+                    OutlinedTextField(command, { command = it }, Modifier.fillMaxWidth(), label = { Text("npm or composer command") }, singleLine = true)
+                    OutlinedButton({ tool(applicationContext, command, folder) }, Modifier.fillMaxWidth()) { Text("Run command") }
                 }
             }
             item {

@@ -1,7 +1,7 @@
 """Download Termux's arm64 Node.js, Nginx, PHP-FPM and libraries into the app. Needs dpkg-deb."""
 import hashlib, pathlib, shutil, subprocess, tempfile, urllib.request
 BASE = "https://packages.termux.dev/apt/termux-main/"
-BINS = {"php": ("bin/php", "libphp.so"), "nodejs-lts": ("bin/node", "libnode.so"), "nginx": ("bin/nginx", "libnginx.so"),
+BINS = {"mariadb": ("bin/mariadbd", "libmariadbd.so"), "php": ("bin/php", "libphp.so"), "nodejs-lts": ("bin/node", "libnode.so"), "nginx": ("bin/nginx", "libnginx.so"),
         "php-fpm": ("bin/php-fpm", "libphpfpm.so"),
         "apache2": ("bin/httpd", "libhttpd.so"), "lighttpd": ("sbin/lighttpd", "liblighttpd.so")}
 jni = pathlib.Path("app/src/main/jniLibs/arm64-v8a"); jni.mkdir(parents=True, exist_ok=True)
@@ -46,3 +46,5 @@ def deb(name):
     return tmp / "x/data/data/com.termux/files/usr"
 shutil.make_archive(str(assets / "npm"), "zip", deb("npm") / "lib/node_modules/npm")
 urllib.request.urlretrieve("https://getcomposer.org/download/latest-stable/composer.phar", assets / "composer.phar")
+shutil.make_archive(str(assets / "mariadb"), "zip", deb("mariadb") / "share/mariadb")
+urllib.request.urlretrieve("https://github.com/vrana/adminer/releases/download/v6.3.4/adminer-6.3.4.php", assets / "adminer.php")

@@ -29,9 +29,13 @@ fun linkLibs(c: android.content.Context): File {
     return libs
 }
 
-fun tool(c: android.content.Context, name: String, folder: String) = thread {
+fun tool(c: android.content.Context, command: String, folder: String) = thread {
+    val words = command.trim().split(Regex("\\s+"))
+    val name = words[0]
+    val args = words.drop(1).toTypedArray()
     try {
-        require(Regex("[\\w-]+").matches(folder)) { "Enter a folder name" }
+        require(name == "npm" || name == "composer") { "Start with npm or composer" }
+        require(Regex("[\\w-]*").matches(folder)) { "Invalid folder name" }
         val dir = File(htdocs(), folder)
         require(dir.isDirectory) { "No folder $folder in pockethtdocs" }
         val native = c.applicationInfo.nativeLibraryDir
@@ -47,25 +51,69 @@ fun tool(c: android.content.Context, name: String, folder: String) = thread {
                     out.outputStream().use { o -> zip.copyTo(o) }
                 }
             }
-            listOf("$native/libnode.so", "$npm/bin/npm-cli.js", "install", "--no-bin-links", "--ignore-scripts")
+            listOf("$native/libnode.so", "$npm/bin/npm-cli.js", *args, "--no-bin-links", "--ignore-scripts")
         } else {
             val phar = File(c.filesDir, "composer.phar")
             c.assets.open("composer.phar").use { i -> phar.outputStream().use { i.copyTo(it) } }
             listOf("$native/libphp.so", "-n", "-d", "curl.cainfo=$ca", "-d", "openssl.cafile=$ca",
-                "-d", "sys_temp_dir=${c.cacheDir}", phar.path, "install", "--no-interaction", "--no-scripts")
+                "-d", "sys_temp_dir=${c.cacheDir}", phar.path, *args, "--no-interaction", "--no-scripts")
         }
         val builder = ProcessBuilder(cmd).directory(dir).redirectErrorStream(true)
         builder.environment().putAll(mapOf("LD_LIBRARY_PATH" to libs.path, "HOME" to c.filesDir.path,
             "TMPDIR" to c.cacheDir.path, "OPENSSL_CONF" to "/dev/null",
             "SSL_CERT_FILE" to ca.path, "NODE_EXTRA_CA_CERTS" to ca.path))
-        Server.log("$name: installing in $folder")
+        Server.log("> $command")
         val process = builder.start()
         process.inputStream.bufferedReader().forEachLine { Server.log("$name: $it") }
         Server.log("$name: finished with code ${process.waitFor()}")
     } catch (e: Exception) { Server.log("$name: ${e.message}") }
 }
 
+fun dbPassword(c: android.content.Context): String {
+    val prefs = c.getSharedPreferences("db", 0)
+    return prefs.getString("pw", null) ?: java.util.UUID.randomUUID().toString().replace("-", "").take(20)
+        .also { prefs.edit().putString("pw", it).apply() }
+}
+
 class ServerService : Service() {
+    private var preparing = false
+
+    private fun dbArgs() = arrayOf("${applicationInfo.nativeLibraryDir}/libmariadbd.so", "--no-defaults",
+        "--datadir=$filesDir/mysql-data", "--lc-messages-dir=$filesDir/mariadb",
+        "--character-sets-dir=$filesDir/mariadb/charsets", "--tmpdir=$cacheDir")
+
+    private fun prepareDb(port: Int) {
+        preparing = true
+        Server.log("mariadb: creating database, first run only")
+        thread {
+            val data = File(filesDir, "mysql-data")
+            try {
+                val share = File(filesDir, "mariadb")
+                java.util.zip.ZipInputStream(assets.open("mariadb.zip")).use { zip ->
+                    generateSequence { zip.nextEntry }.filter { !it.isDirectory }.forEach {
+                        val out = File(share, it.name); out.parentFile!!.mkdirs()
+                        out.outputStream().use { o -> zip.copyTo(o) }
+                    }
+                }
+                data.deleteRecursively(); data.mkdirs()
+                val sql = "create database if not exists mysql;\nuse mysql;\nSET @auth_root_socket=NULL;\n" +
+                    listOf("mariadb_system_tables.sql", "mariadb_performance_tables.sql", "mariadb_system_tables_data.sql")
+                        .joinToString("\n") { File(share, it).readText() }
+                val builder = ProcessBuilder(*dbArgs(), "--bootstrap").redirectErrorStream(true)
+                builder.environment()["LD_LIBRARY_PATH"] = linkLibs(this).path
+                val p = builder.start()
+                thread { runCatching { p.outputStream.bufferedWriter().use { it.write(sql) } } }
+                p.inputStream.bufferedReader().forEachLine { Server.log("mariadb: $it") }
+                check(p.waitFor() == 0) { "setup failed" }
+                File(data, "ready").writeText("1")
+            } catch (e: Exception) { Server.log("mariadb: ${e.message}") }
+            Server.main.post {
+                preparing = false
+                if (File(data, "ready").exists()) start("mariadb", port)
+                if (groups.isEmpty()) stopSelf()
+            }
+        }
+    }
     private val groups = mutableMapOf<String, List<java.lang.Process>>()
     private var wake: PowerManager.WakeLock? = null
     private val prefs by lazy { getSharedPreferences("state", MODE_PRIVATE) }
@@ -80,19 +128,23 @@ class ServerService : Service() {
         if (wake == null) wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketserver:run").apply { acquire() }
 
-        if (intent == null) listOf("nginx", "apache", "lighttpd", "node").forEach {   // restarted by Android
+        if (intent == null) listOf("mariadb", "nginx", "apache", "lighttpd", "node").forEach {   // restarted by Android
             val port = prefs.getInt(it, 0); if (port > 0) start(it, port)
         } else {
             val name = intent.getStringExtra("name")!!
             val port = intent.getIntExtra("port", 0)
             if (port > 0) start(name, port) else stop(name)
         }
-        if (groups.isEmpty()) stopSelf()
+        if (groups.isEmpty() && !preparing) stopSelf()
         return START_STICKY
     }
 
     private fun start(name: String, port: Int) {
         if (name in groups) return
+        if (name == "mariadb" && !File(filesDir, "mysql-data/ready").exists()) {
+            if (!preparing) prepareDb(port)
+            return
+        }
         if (name in WEB) start("php", 9000)
         val started = mutableListOf<java.lang.Process>()
         try {
@@ -112,6 +164,15 @@ class ServerService : Service() {
             val log = File(dir, "server.log").apply { writeText("") }
             fun conf(text: String) = File(dir, "server.conf").apply { writeText(text.trimIndent()) }.path
             when (name) {
+                "mariadb" -> {
+                    val pw = dbPassword(this)
+                    val init = File(dir, "init.sql")
+                    init.writeText("CREATE USER IF NOT EXISTS 'admin'@'127.0.0.1' IDENTIFIED BY '$pw';\nGRANT ALL ON *.* TO 'admin'@'127.0.0.1' WITH GRANT OPTION;\n")
+                    val web = File(htdocs(), "adminer").apply { mkdirs() }
+                    assets.open("adminer.php").use { i -> File(web, "index.php").outputStream().use { i.copyTo(it) } }
+                    run(dir, *dbArgs(), "--port=$port", "--bind-address=127.0.0.1", "--skip-name-resolve",
+                        "--socket=$filesDir/mysql.sock", "--init-file=$init")
+                }
                 "node" -> {
                     val router = File(dir, "router.js")
                     assets.open("router.js").use { i -> router.outputStream().use { i.copyTo(it) } }
