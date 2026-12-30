@@ -223,7 +223,7 @@ class ServerService : Service() {
                     assets.open("router.js").use { i -> router.outputStream().use { i.copyTo(it) } }
                     run(dir, "$native/libnode.so", router.path, root)
                 }
-                "php" -> run(dir.also { assets.open("sendmail.php").use { i -> File(filesDir, "sendmail.php").outputStream().use { i.copyTo(it) } } }, "$native/libphpfpm.so", "-n", "-F", "-p", dir.path, "-y",
+                "php" -> run(dir.also { assets.open("sendmail.php").use { i -> File(filesDir, "sendmail.php").outputStream().use { i.copyTo(it) } } }, "$native/${phpFpm(this)}", "-c", phpIni(this).path, "-F", "-p", dir.path, "-y",
                     conf("""
                         [global]
                         error_log = $log

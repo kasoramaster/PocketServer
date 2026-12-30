@@ -22,7 +22,7 @@ fun shell(c: Context, command: String, folder: String, sink: (String) -> Unit = 
         val libs = linkLibs(c)
         val native = c.applicationInfo.nativeLibraryDir
         val bin = File(c.filesDir, "bin").apply { mkdirs() }
-        mapOf("node" to "libnode.so", "php" to "libphp.so", "git" to "libgit.so",
+        mapOf("node" to "libnode.so", "php" to phpCli(c), "git" to "libgit.so",
             "git-remote-https" to "libgitremote.so", "python" to "libpythonbin.so").forEach { (n, so) ->
             File(bin, n).delete(); Os.symlink("$native/$so", "$bin/$n")
         }

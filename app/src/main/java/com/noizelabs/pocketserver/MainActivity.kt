@@ -214,7 +214,9 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     fun Servers() {
+        if (detail == "php") { PhpScreen(this); return }
         if (detail != "") { ServerScreen(detail); return }
+        Item("PHP", "Version, console, configuration and logs") { detail = "php" }
         Title("Servers", "Manage your local services independently.")
         services.forEach { Service(it.first, true) }
         Text("PHP-FPM starts and stops with the web servers.", color = Muted, fontSize = 12.sp)
