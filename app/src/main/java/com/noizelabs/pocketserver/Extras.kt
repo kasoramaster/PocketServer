@@ -132,3 +132,17 @@ fun NoIp(c: Context) {
         }.onFailure { Server.log("No-IP: ${it.message}") }
     } }) { Text("Update now") }
 }
+
+@Composable
+fun Mail(c: Context) {
+    val file = File(c.filesDir, "mail.json")
+    val old = remember { runCatching { org.json.JSONObject(file.readText()) }.getOrDefault(org.json.JSONObject()) }
+    var values by remember { mutableStateOf(listOf("host", "port", "user", "pass", "from").associateWith { old.optString(it) }) }
+    Text("Leave host empty for the built-in sender. Copies go to pockethtdocs/outbox.", color = Muted)
+    listOf("host" to "SMTP host", "port" to "Port (587 or 465)", "user" to "Username", "pass" to "App password", "from" to "From address").forEach { (key, label) ->
+        OutlinedTextField(values[key]!!, { values = values + (key to it.trim()) }, Modifier.fillMaxWidth(), label = { Text(label) },
+            visualTransformation = if (key == "pass") androidx.compose.ui.text.input.PasswordVisualTransformation()
+                else androidx.compose.ui.text.input.VisualTransformation.None)
+    }
+    Button({ file.writeText(org.json.JSONObject(values).toString()); Server.log("Mail settings saved") }) { Text("Save") }
+}

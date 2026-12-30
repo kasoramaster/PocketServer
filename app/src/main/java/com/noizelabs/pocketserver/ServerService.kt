@@ -205,7 +205,7 @@ class ServerService : Service() {
                     assets.open("router.js").use { i -> router.outputStream().use { i.copyTo(it) } }
                     run(dir, "$native/libnode.so", router.path, root)
                 }
-                "php" -> run(dir, "$native/libphpfpm.so", "-n", "-F", "-p", dir.path, "-y",
+                "php" -> run(dir.also { assets.open("sendmail.php").use { i -> File(filesDir, "sendmail.php").outputStream().use { i.copyTo(it) } } }, "$native/libphpfpm.so", "-n", "-F", "-p", dir.path, "-y",
                     conf("""
                         [global]
                         error_log = $log
@@ -214,7 +214,8 @@ class ServerService : Service() {
                         pm = static
                         pm.max_children = ${listOf(1, 2, 4)[mode()]}
                         catch_workers_output = yes
-                    """), "-d", "mysqli.default_socket=$filesDir/mysql.sock", "-d", "pdo_mysql.default_socket=$filesDir/mysql.sock", "-d", "opcache.enable=0", "-d", "sys_temp_dir=$tmp", "-d", "session.save_path=$tmp")
+                        clear_env = no
+                    """), "-d", "mysqli.default_socket=$filesDir/mysql.sock", "-d", "pdo_mysql.default_socket=$filesDir/mysql.sock", "-d", "sendmail_path=\"$native/libphp.so -n -d openssl.cafile=${caFile(this)} $filesDir/sendmail.php\"", "-d", "opcache.enable=0", "-d", "sys_temp_dir=$tmp", "-d", "session.save_path=$tmp")
                 "nginx" -> run(dir, "$native/libnginx.so", "-p", dir.path, "-e", "stderr", "-c", conf("""
                     daemon off; master_process off; pid $dir/pid; error_log stderr;
                     events { worker_connections 64; }

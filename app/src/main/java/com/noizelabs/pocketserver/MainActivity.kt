@@ -248,6 +248,7 @@ class MainActivity : ComponentActivity() {
                 "Terminal" -> Terminal(applicationContext, false)
                 "Git" -> Terminal(applicationContext, true)
                 "Scheduler" -> Scheduler(applicationContext)
+                "Mail" -> Mail(applicationContext)
                 else -> NoIp(applicationContext)
             }
         } else {
@@ -255,7 +256,7 @@ class MainActivity : ComponentActivity() {
             Item("Adminer", "Start MariaDB and a web server first") { open("adminer/index.php") }
             Item("Database password", "User admin. Tap to copy") { copy(dbPassword(applicationContext)) }
             Item("Add-on: WordPress", "Download into pockethtdocs") { wordpress() }
-            listOf("File manager", "Terminal", "Git", "Scheduler", "No-IP").forEach { n -> Item(n, "Open") { tool = n } }
+            listOf("File manager", "Terminal", "Git", "Scheduler", "No-IP", "Mail").forEach { n -> Item(n, "Open") { tool = n } }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Logs, newest first", Modifier.weight(1f), color = Color.White)
