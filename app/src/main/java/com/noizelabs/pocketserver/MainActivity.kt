@@ -65,8 +65,8 @@ class MainActivity : ComponentActivity() {
     }
 
 
-    private val services = listOf("nginx" to 8080, "apache" to 8081, "lighttpd" to 8082, "node" to 3000, "mariadb" to 3306)
-    private val label = mapOf("nginx" to "Nginx", "apache" to "Apache", "lighttpd" to "Lighttpd", "node" to "Node.js", "mariadb" to "MariaDB")
+    private val services = listOf("nginx" to 8080, "apache" to 8081, "lighttpd" to 8082, "node" to 3000, "mariadb" to 3306, "python" to 8000, "redis" to 6379)
+    private val label = mapOf("nginx" to "Nginx", "apache" to "Apache", "lighttpd" to "Lighttpd", "node" to "Node.js", "mariadb" to "MariaDB", "python" to "Python", "redis" to "Redis")
     private fun port(n: String) = getSharedPreferences("ports", MODE_PRIVATE).getInt(n, services.first { it.first == n }.second)
 
     private fun toggle(n: String, on: Boolean) {
@@ -125,11 +125,21 @@ class MainActivity : ComponentActivity() {
                         Item("Performance mode", listOf("Battery saver", "Balanced", "Performance")[mode] + ". Tap to change, then stop all") {
                             mode = (mode + 1) % 3; perf.edit().putInt("mode", mode).apply()
                         }
+                        Item("Floating bubble", "Tap to turn on or off") {
+                            if (!Settings.canDrawOverlays(this@MainActivity))
+                                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                            else {
+                                val on = !perf.getBoolean("bubble", false)
+                                perf.edit().putBoolean("bubble", on).apply()
+                                if (on) showBubble(applicationContext) else hideBubble(applicationContext)
+                                Server.log(if (on) "Bubble on" else "Bubble off")
+                            }
+                        }
                         Item("Background running", "Exempt from battery limits") { allowBackground() }
                         Item("Network & ports", "Edit ports on the Servers tab") { tab = 1 }
                         Item("Appearance", "Green and black") {}
                         Item("Runtime preferences", "PHP switching not built yet") {}
-                        Item("About PocketServer", "Version 0.6 · Noize Labs") {}
+                        Item("About PocketServer", "Version 0.7 · Noize Labs") {}
                     }
                 }
             }
@@ -239,6 +249,7 @@ class MainActivity : ComponentActivity() {
             Item("phpMyAdmin", "Choose the database server at login") { installPma() }
             Item("Adminer", "Start MariaDB and a web server first") { open("adminer/index.php") }
             Item("Database password", "User admin. Tap to copy") { copy(dbPassword(applicationContext)) }
+            Item("Add-on: WordPress", "Download into pockethtdocs") { wordpress() }
             listOf("File manager", "Terminal", "Git", "Scheduler", "No-IP").forEach { n -> Item(n, "Open") { tool = n } }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

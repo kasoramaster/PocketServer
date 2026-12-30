@@ -144,7 +144,8 @@ class ServerService : Service() {
         if (wake == null && mode() > 0) wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketserver:run").apply { acquire() }
 
-        if (intent == null) listOf("mariadb", "nginx", "apache", "lighttpd", "node").forEach {   // restarted by Android
+        showBubble(this)
+        if (intent == null) listOf("mariadb", "nginx", "apache", "lighttpd", "node", "python", "redis").forEach {   // restarted by Android
             val port = prefs.getInt(it, 0); if (port > 0) start(it, port)
         } else {
             val name = intent.getStringExtra("name")!!
@@ -180,10 +181,21 @@ class ServerService : Service() {
             val log = File(dir, "server.log").apply { writeText("") }
             fun conf(text: String) = File(dir, "server.conf").apply { writeText(text.trimIndent()) }.path
             when (name) {
+                "redis" -> run(dir, "$native/libredis.so", "--port", "$port", "--bind", "127.0.0.1", "--dir", dir.path,
+                    "--ignore-warnings", "ARM64-COW-BUG")
+                "python" -> {
+                    val home = pythonHome(this)
+                    val app = File(root, "python")
+                    val args = if (File(app, "main.py").exists()) arrayOf("-u", "main.py")
+                        else arrayOf("-u", "-m", "http.server", "$port", "--bind", "127.0.0.1", "--directory", root)
+                    run(if (app.isDirectory) app else dir, "/system/bin/env", "PYTHONHOME=$home", "$native/libpythonbin.so", *args)
+                }
                 "mariadb" -> {
                     val pw = dbPassword(this)
                     val init = File(dir, "init.sql")
-                    init.writeText("CREATE USER IF NOT EXISTS 'admin'@'127.0.0.1' IDENTIFIED BY '$pw';\nGRANT ALL ON *.* TO 'admin'@'127.0.0.1' WITH GRANT OPTION;\n")
+                    init.writeText(listOf("localhost", "127.0.0.1").joinToString("") {
+                        "CREATE USER IF NOT EXISTS 'admin'@'$it' IDENTIFIED BY '$pw';\nGRANT ALL ON *.* TO 'admin'@'$it' WITH GRANT OPTION;\n" } +
+                        "CREATE USER IF NOT EXISTS 'root'@'localhost';\nALTER USER 'root'@'localhost' IDENTIFIED BY '';\nGRANT ALL ON *.* TO 'root'@'localhost' WITH GRANT OPTION;\n")
                     val web = File(htdocs(), "adminer").apply { mkdirs() }
                     assets.open("adminer.php").use { i -> File(web, "index.php").outputStream().use { i.copyTo(it) } }
                     run(dir, *dbArgs(), "--port=$port", "--bind-address=127.0.0.1", "--skip-name-resolve",
@@ -287,6 +299,7 @@ class ServerService : Service() {
     }
 
     override fun onDestroy() {
+        hideBubble(this)
         Server.main.removeCallbacks(ticker)
         groups.values.flatten().forEach { it.destroy() }
         groups.clear(); Server.running.clear()

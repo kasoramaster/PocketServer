@@ -23,7 +23,7 @@ fun shell(c: Context, command: String, folder: String) = thread {
         val native = c.applicationInfo.nativeLibraryDir
         val bin = File(c.filesDir, "bin").apply { mkdirs() }
         mapOf("node" to "libnode.so", "php" to "libphp.so", "git" to "libgit.so",
-            "git-remote-https" to "libgitremote.so").forEach { (n, so) ->
+            "git-remote-https" to "libgitremote.so", "python" to "libpythonbin.so").forEach { (n, so) ->
             File(bin, n).delete(); Os.symlink("$native/$so", "$bin/$n")
         }
         val npm = File(c.filesDir, "npm")
@@ -40,7 +40,7 @@ fun shell(c: Context, command: String, folder: String) = thread {
             "composer(){ php -d curl.cainfo=$ca -d openssl.cafile=$ca $phar \"\$@\" --no-interaction --no-scripts; }\n$command"
         val builder = ProcessBuilder("/system/bin/sh", "-c", script).directory(dir).redirectErrorStream(true)
         builder.environment().putAll(mapOf("PATH" to "$bin:/system/bin", "LD_LIBRARY_PATH" to libs.path,
-            "HOME" to c.filesDir.path, "TMPDIR" to c.cacheDir.path, "OPENSSL_CONF" to "/dev/null",
+            "HOME" to c.filesDir.path, "PYTHONHOME" to pythonHome(c).path, "TMPDIR" to c.cacheDir.path, "OPENSSL_CONF" to "/dev/null",
             "SSL_CERT_FILE" to ca.path, "NODE_EXTRA_CA_CERTS" to ca.path, "GIT_SSL_CAINFO" to ca.path,
             "GIT_EXEC_PATH" to bin.path, "GIT_TEMPLATE_DIR" to "", "GIT_CONFIG_COUNT" to "1",
             "GIT_CONFIG_KEY_0" to "safe.directory", "GIT_CONFIG_VALUE_0" to "*"))
