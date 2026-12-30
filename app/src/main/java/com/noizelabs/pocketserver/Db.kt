@@ -7,13 +7,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlin.concurrent.thread
 
-// kind: d (server), cli, dump
-fun dbProcess(c: Context, kind: String, args: List<String>): ProcessBuilder {
-    val bin = mapOf("d" to "libmariadbd.so", "cli" to "libmariadbcli.so", "dump" to "libmariadbdump.so")[kind]
-    return ProcessBuilder(listOf("${c.applicationInfo.nativeLibraryDir}/$bin") + args)
-        .apply { environment()["LD_LIBRARY_PATH"] = linkLibs(c).path }
-}
-
 fun checkUpdate(c: Context, found: (String, String) -> Unit) = thread {
     try {
         val json = org.json.JSONObject(java.net.URL("https://api.github.com/repos/kasoramaster/PocketServer/releases/latest").readText())

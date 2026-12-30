@@ -11,7 +11,7 @@ import java.io.File
 import kotlin.concurrent.thread
 
 var detail by mutableStateOf("")
-private var busy by mutableStateOf(false)
+var busy by mutableStateOf(false)
 
 fun backupDir() = File(Environment.getExternalStorageDirectory(), "PocketServer")
 
@@ -26,28 +26,43 @@ private fun job(action: () -> Unit) {
     }
 }
 
-private fun backup(c: Context) = job {
+fun backup(c: Context) = job {
     check(backupDir().isDirectory || backupDir().mkdirs()) { "Can't create the PocketServer folder" }
     val errors = File(c.cacheDir, "db-error.log")
     val list = db(c, "cli", "-N", "-B", "-e", "SHOW DATABASES").redirectError(errors).start()
     val names = list.inputStream.bufferedReader().readLines()
         .filter { it !in listOf("mysql", "information_schema", "performance_schema", "sys") }
     check(list.waitFor() == 0) { errors.readText() }
-    if (names.isEmpty()) Server.log("mariadb: no user databases to back up")
-    val time = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
-    names.forEach { name ->
-        val part = File(backupDir(), "${name}_$time.part")
-        val code = db(c, "dump", "--add-drop-database", "--routines", "--databases", name)
-            .redirectOutput(part).redirectError(errors).start().waitFor()
-        if (code == 0) { part.renameTo(File(backupDir(), "${name}_$time.sql")); Server.log("mariadb: backed up $name") }
-        else { part.delete(); Server.log("mariadb: $name failed: ${errors.readText()}") }
+    check(names.isNotEmpty()) { "No user databases to back up" }
+    val time = java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.US).format(java.util.Date())
+    val part = File(backupDir(), "$time.part")
+    java.util.zip.ZipOutputStream(part.outputStream()).use { zip ->
+        names.forEach { name ->
+            val sql = File(c.cacheDir, "dump.sql")
+            val code = db(c, "dump", "--add-drop-database", "--routines", "--databases", name)
+                .redirectOutput(sql).redirectError(errors).start().waitFor()
+            check(code == 0) { errors.readText() }
+            zip.putNextEntry(java.util.zip.ZipEntry("$name.sql")); sql.inputStream().use { it.copyTo(zip) }; sql.delete()
+        }
     }
+    part.renameTo(File(backupDir(), "$time.zip"))
+    Server.log("mariadb: backup $time.zip saved")
 }
 
-private fun restore(c: Context, file: File) = job {
-    val p = db(c, "cli").redirectInput(file).redirectErrorStream(true).start()
-    p.inputStream.bufferedReader().forEachLine { Server.log("mariadb: $it") }
-    Server.log("mariadb: restore of ${file.name} " + if (p.waitFor() == 0) "finished" else "failed")
+fun restore(c: Context, file: File) = job {
+    fun apply(sql: File) {
+        val p = db(c, "cli").redirectInput(sql).redirectErrorStream(true).start()
+        p.inputStream.bufferedReader().forEachLine { Server.log("mariadb: $it") }
+        check(p.waitFor() == 0) { "restore failed" }
+    }
+    if (file.extension == "sql") apply(file)
+    else java.util.zip.ZipInputStream(file.inputStream()).use { zip ->
+        generateSequence { zip.nextEntry }.forEach { _ ->
+            val sql = File(c.cacheDir, "restore.sql")
+            sql.outputStream().use { zip.copyTo(it) }; apply(sql); sql.delete()
+        }
+    }
+    Server.log("mariadb: restored ${file.name}")
 }
 
 @Composable
@@ -60,25 +75,6 @@ fun MainActivity.ServerScreen(name: String) {
         val path = "http://localhost:${port(name)}/"
         Item("Open in browser", path) {
             startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(path)))
-        }
-    }
-    if (name == "mariadb") {
-        var chosen by remember { mutableStateOf<File?>(null) }
-        Button({ backup(applicationContext) }, enabled = on && !busy) { Text(if (busy) "Working…" else "Back up databases") }
-        Text("Backups in PocketServer. Tap one to restore.", color = Muted, fontSize = 12.sp)
-        val files = remember(busy) { backupDir().listFiles { f -> f.name.endsWith(".sql") }.orEmpty().sortedByDescending { it.lastModified() } }
-        if (files.isEmpty()) Text("No backups yet.", color = Muted)
-        files.forEach { f ->
-            Item(f.name, "${f.length() / 1024} KB") {
-                if (on && !busy) chosen = f else Server.log("Start MariaDB first, or wait for the current job")
-            }
-        }
-        chosen?.let { f ->
-            AlertDialog(onDismissRequest = { chosen = null },
-                title = { Text("Restore ${f.name}?") },
-                text = { Text("This replaces the current database of the same name.") },
-                confirmButton = { TextButton({ chosen = null; restore(applicationContext, f) }) { Text("Restore") } },
-                dismissButton = { TextButton({ chosen = null }) { Text("Cancel") } })
         }
     }
     val config = java.io.File(filesDir, "run/$name/server.conf")

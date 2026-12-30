@@ -112,18 +112,18 @@ class ServerService : Service() {
 
     override fun onCreate() { super.onCreate(); Server.main.postDelayed(ticker, 60_000 - System.currentTimeMillis() % 60_000) }
 
-    private fun dbArgs() = listOf("--no-defaults", "--datadir=$filesDir/mysql-data",
-        "--lc-messages-dir=$filesDir/mariadb", "--character-sets-dir=$filesDir/mariadb/charsets",
-        "--tmpdir=$cacheDir")
+    private fun dbArgs() = listOf("--defaults-file=${dbConfig(this)}", "--datadir=${dbData(this)}",
+        "--lc-messages-dir=$filesDir/mariadb${dbId(this)}", "--character-sets-dir=$filesDir/mariadb${dbId(this)}/charsets",
+        "--tmpdir=$cacheDir", "--innodb-flush-method=fsync")
 
     private fun prepareDb(port: Int) {
         preparing = true
         Server.log("mariadb: creating database, first run only")
         thread {
-            val data = File(filesDir, "mysql-data")
+            val data = dbData(this)
             try {
-                val share = File(filesDir, "mariadb")
-                java.util.zip.ZipInputStream(assets.open("mariadb.zip")).use { zip ->
+                val share = File(filesDir, "mariadb${dbId(this)}")
+                java.util.zip.ZipInputStream(assets.open(if (dbId(this) == "") "mariadb.zip" else "my${dbId(this)}.zip")).use { zip ->
                     generateSequence { zip.nextEntry }.filter { !it.isDirectory }.forEach {
                         val out = File(share, it.name); out.parentFile!!.mkdirs()
                         out.outputStream().use { o -> zip.copyTo(o) }
@@ -176,6 +176,17 @@ class ServerService : Service() {
 
     private fun start(name: String, port: Int) {
         if (name in groups) return
+        if (name == "python" && !File(filesDir, "python/ready").exists()) {
+            if (!preparing) {
+                preparing = true
+                Server.log("python: unpacking, first run only")
+                thread {
+                    val ok = runCatching { pythonHome(this) }.onFailure { Server.log("python: ${it.message}") }.isSuccess
+                    Server.main.post { preparing = false; if (ok) start("python", port); if (idle()) stopSelf() }
+                }
+            }
+            return
+        }
         if (name == "ftp") {
             try {
                 ftp = startFtp(this, port); groups[name] = emptyList(); Server.running.add(name)
@@ -183,7 +194,7 @@ class ServerService : Service() {
             } catch (e: Exception) { Server.log("ftp: couldn't start: ${e.message}") }
             return
         }
-        if (name == "mariadb" && !File(filesDir, "mysql-data/ready").exists()) {
+        if (name == "mariadb" && !File(dbData(this), "ready").exists()) {
             if (!preparing) prepareDb(port)
             return
         }
@@ -195,7 +206,7 @@ class ServerService : Service() {
             fun run(dir: File, vararg cmd: String) {
                 val p = ProcessBuilder(*cmd).directory(dir).redirectErrorStream(true)
                 p.environment().putAll(mapOf(
-                    "LD_LIBRARY_PATH" to libs.path, "PORT" to "$port", "HOME" to filesDir.path,
+                    "LD_LIBRARY_PATH" to libs.path, "PORT" to "$port", "HOME" to filesDir.path, "PYTHONHOME" to "$filesDir/python",
                     "TMPDIR" to cacheDir.path, "OPENSSL_CONF" to "/dev/null",
                     "SSL_CERT_DIR" to "/system/etc/security/cacerts"))
                 started.add(p.start())
@@ -209,11 +220,11 @@ class ServerService : Service() {
                 "redis" -> run(dir, "$native/libredis.so", "--port", "$port", "--bind", "127.0.0.1", "--dir", dir.path,
                     "--ignore-warnings", "ARM64-COW-BUG")
                 "python" -> {
-                    val home = pythonHome(this)
+                    
                     val app = File(root, "python")
                     val args = if (File(app, "main.py").exists()) arrayOf("-u", "main.py")
                         else arrayOf("-u", "-m", "http.server", "$port", "--bind", "127.0.0.1", "--directory", root)
-                    run(if (app.isDirectory) app else dir, "/system/bin/env", "PYTHONHOME=$home", "$native/libpythonbin.so", *args)
+                    run(if (app.isDirectory) app else dir, "$native/libpythonbin.so", *args)
                 }
                 "mariadb" -> {
                     val pw = dbPassword(this)
@@ -224,7 +235,7 @@ class ServerService : Service() {
                     val web = File(htdocs(), "adminer").apply { mkdirs() }
                     assets.open("adminer.php").use { i -> File(web, "index.php").outputStream().use { i.copyTo(it) } }
                     started.add(dbProcess(this, "d", dbArgs() + listOf("--port=$port", "--bind-address=127.0.0.1",
-                        "--skip-name-resolve", "--socket=$filesDir/mysql.sock", "--init-file=$init")).redirectErrorStream(true).start())
+                        "--skip-name-resolve", "--socket=$filesDir/mysql.sock", "--init-file=$init", "--log-error=$log")).redirectErrorStream(true).start())
                 }
                 "node" -> {
                     val router = File(dir, "router.js")

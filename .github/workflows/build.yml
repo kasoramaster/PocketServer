@@ -22,8 +22,19 @@ jobs:
           docker run --rm -v "$PWD:/src" $image sh /src/tools/build_php.sh ${{ matrix.v }}
       - uses: actions/upload-artifact@v4
         with: { name: "php-${{ matrix.v }}", path: php-out/* }
+  db:
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{id: "104", os: "3.12"}, {id: "106", os: "3.16"}, {id: "1011", os: "3.19"}, {id: "114", os: "3.21"}]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD:/src" alpine:${{ matrix.os }} sh /src/tools/build_db.sh ${{ matrix.id }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "db-${{ matrix.id }}", path: db-out }
   apk:
-    needs: php
+    needs: [php, db]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -38,6 +49,9 @@ jobs:
       - run: if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > app/debug.p12; fi
         env:
           KEY: ${{ secrets.SIGNING_KEY }}
+      - uses: actions/download-artifact@v4
+        with: { pattern: "db-*", path: db, merge-multiple: true }
+      - run: if [ -d db/jni ]; then cp db/jni/* app/src/main/jniLibs/arm64-v8a/; cp db/assets/* app/src/main/assets/; fi
       - run: gradle assembleDebug
       - run: gh release create build-${{ github.run_number }} app/build/outputs/apk/debug/app-debug.apk --title "Build ${{ github.run_number }}"
         env:
