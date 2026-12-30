@@ -22,7 +22,7 @@ fun shell(c: Context, command: String, folder: String) = thread {
         val libs = linkLibs(c)
         val native = c.applicationInfo.nativeLibraryDir
         val bin = File(c.filesDir, "bin").apply { mkdirs() }
-        mapOf("node" to "libnode.so", "php" to "libphp.so", "git" to "libgit.so",
+        mapOf("node" to "libnode.so", "php" to phpCli(c), "git" to "libgit.so",
             "git-remote-https" to "libgitremote.so", "python" to "libpythonbin.so").forEach { (n, so) ->
             File(bin, n).delete(); Os.symlink("$native/$so", "$bin/$n")
         }
@@ -37,7 +37,7 @@ fun shell(c: Context, command: String, folder: String) = thread {
         if (!phar.exists()) c.assets.open("composer.phar").use { i -> phar.outputStream().use { i.copyTo(it) } }
         val ca = caFile(c)
         val script = "npm(){ node $npm/bin/npm-cli.js \"\$@\" --no-bin-links --ignore-scripts; }\n" +
-            "composer(){ php -d curl.cainfo=$ca -d openssl.cafile=$ca $phar \"\$@\" --no-interaction --no-scripts; }\n$command"
+            "composer(){ $native/libphp.so -d curl.cainfo=$ca -d openssl.cafile=$ca $phar \"\$@\" --no-interaction --no-scripts; }\n$command"
         val builder = ProcessBuilder("/system/bin/sh", "-c", script).directory(dir).redirectErrorStream(true)
         builder.environment().putAll(mapOf("PATH" to "$bin:/system/bin", "LD_LIBRARY_PATH" to libs.path,
             "HOME" to c.filesDir.path, "PYTHONHOME" to pythonHome(c).path, "TMPDIR" to c.cacheDir.path, "OPENSSL_CONF" to "/dev/null",

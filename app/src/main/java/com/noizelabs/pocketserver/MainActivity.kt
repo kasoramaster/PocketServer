@@ -141,8 +141,8 @@ class MainActivity : ComponentActivity() {
                         Item("Background running", "Exempt from battery limits") { allowBackground() }
                         Item("Network & ports", "Edit ports on the Servers tab") { tab = 1 }
                         Item("Appearance", "Green and black") {}
-                        Item("Runtime preferences", "PHP switching not built yet") {}
-                        Item("About PocketServer", "Version 0.8 · Noize Labs") {}
+                        PhpPicker(applicationContext)
+                        Item("About PocketServer", "Version 0.9 · Noize Labs") {}
                     }
                 }
             }

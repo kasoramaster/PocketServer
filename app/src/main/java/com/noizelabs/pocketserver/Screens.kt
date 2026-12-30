@@ -63,6 +63,7 @@ fun MainActivity.ServerScreen(name: String) {
             startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(path)))
         }
     }
+    if (name in WEB) PhpPicker(applicationContext)
     if (name == "mariadb") {
         var chosen by remember { mutableStateOf<File?>(null) }
         Button({ backup(applicationContext) }, enabled = on && !busy) { Text(if (busy) "Working…" else "Back up databases") }

@@ -206,7 +206,7 @@ class ServerService : Service() {
                     assets.open("router.js").use { i -> router.outputStream().use { i.copyTo(it) } }
                     run(dir, "$native/libnode.so", router.path, root)
                 }
-                "php" -> run(dir, "$native/libphpfpm.so", "-n", "-F", "-p", dir.path, "-y",
+                "php" -> run(dir, "$native/${phpFpm(this)}", "-n", "-F", "-p", dir.path, "-y",
                     conf("""
                         [global]
                         error_log = $log
