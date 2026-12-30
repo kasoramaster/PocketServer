@@ -1,7 +1,7 @@
 """Download Termux's arm64 Node.js, Nginx, PHP-FPM and libraries into the app. Needs dpkg-deb."""
 import hashlib, pathlib, shutil, subprocess, tempfile, urllib.request
 BASE = "https://packages.termux.dev/apt/termux-main/"
-BINS = {"nodejs-lts": ("bin/node", "libnode.so"), "nginx": ("bin/nginx", "libnginx.so"),
+BINS = {"php": ("bin/php", "libphp.so"), "nodejs-lts": ("bin/node", "libnode.so"), "nginx": ("bin/nginx", "libnginx.so"),
         "php-fpm": ("bin/php-fpm", "libphpfpm.so"),
         "apache2": ("bin/httpd", "libhttpd.so"), "lighttpd": ("sbin/lighttpd", "liblighttpd.so")}
 jni = pathlib.Path("app/src/main/jniLibs/arm64-v8a"); jni.mkdir(parents=True, exist_ok=True)
@@ -37,3 +37,12 @@ while todo:
         libs[(prefix if prefix and f.name.startswith("mod_") else "") + f.name] = done[real]
 (assets / "libs.txt").write_text("".join(f"{k} {v}\n" for k, v in libs.items()))
 for n in BINS: print(n, index[n]["Version"])
+
+def deb(name):
+    pkg = index[name]; data = get(pkg["Filename"])
+    assert hashlib.sha256(data).hexdigest() == pkg["SHA256"], name
+    tmp = pathlib.Path(tempfile.mkdtemp()); (tmp / "p.deb").write_bytes(data)
+    subprocess.run(["dpkg-deb", "-x", tmp / "p.deb", tmp / "x"], check=True)
+    return tmp / "x/data/data/com.termux/files/usr"
+shutil.make_archive(str(assets / "npm"), "zip", deb("npm") / "lib/node_modules/npm")
+urllib.request.urlretrieve("https://getcomposer.org/download/latest-stable/composer.phar", assets / "composer.phar")

@@ -76,10 +76,11 @@ class MainActivity : ComponentActivity() {
             OutlinedTextField(text, { text = it.filter(Char::isDigit).take(5) }, Modifier.width(100.dp),
                 label = { Text("Port") }, singleLine = true, enabled = !on, isError = port == null)
             Button({
+                if (!on && !canUseFiles()) { Server.log("Allow file access first"); allowFiles(); return@Button }
                 if (!on) prefs.edit().putInt(name, port!!).apply()
                 startForegroundService(Intent(this@MainActivity, ServerService::class.java)
                     .putExtra("name", name).putExtra("port", if (on) 0 else port!!))
-            }, Modifier.clip(RoundedCornerShape(24.dp)).background(Go), enabled = on || (port != null && canUseFiles()),
+            }, Modifier.clip(RoundedCornerShape(24.dp)).background(Go), enabled = on || port != null,
                 colors = ButtonDefaults.buttonColors(Color.Transparent, Ink)) { Text(if (on) "Stop" else "Start") }
         }
     }
@@ -101,7 +102,23 @@ class MainActivity : ComponentActivity() {
             item { Card("apache", "Apache + PHP", 8081) }
             item { Card("lighttpd", "lighttpd + PHP", 8082) }
             item { Card("node", "Node.js", 3000) }
-            item { Text("Logs, newest first", color = Color.White) }
+            item {
+                var folder by remember { mutableStateOf("") }
+                OutlinedTextField(folder, { folder = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Project folder") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("npm", "composer").forEach { name ->
+                        OutlinedButton({ tool(applicationContext, name, folder) }, Modifier.weight(1f)) { Text("$name install") }
+                    }
+                }
+            }
+            item {
+                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Logs, newest first", Modifier.weight(1f), color = Color.White)
+                    TextButton({ clipboard.setText(androidx.compose.ui.text.AnnotatedString(Server.logs.joinToString("\n"))) }) { Text("Copy") }
+                    TextButton({ Server.logs.clear() }) { Text("Clear") }
+                }
+            }
             items(Server.logs.asReversed()) { Text(it, color = Green, fontFamily = FontFamily.Monospace, fontSize = 12.sp) }
         }
     }

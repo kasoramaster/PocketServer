@@ -8,8 +8,14 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "com.noizelabs.pocketserver"
-        minSdk = 26; targetSdk = 35; versionCode = 1; versionName = "1.0"
+        minSdk = 26; targetSdk = 35; versionCode = 4; versionName = "0.4"
         ndk { abiFilters += "arm64-v8a" }
+    }
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.p12"); storeType = "pkcs12"
+            storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android"
+        }
     }
     buildFeatures { compose = true }
     packaging { jniLibs { useLegacyPackaging = true } }

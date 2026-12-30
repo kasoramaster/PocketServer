@@ -18,6 +18,53 @@ object Server {
     fun log(line: String) = main.post { logs.add(line); if (logs.size > 500) logs.removeAt(0) }
 }
 
+fun linkLibs(c: android.content.Context): File {
+    val libs = File(c.filesDir, "lib")
+    c.assets.open("libs.txt").bufferedReader().forEachLine {
+        val (soname, packed) = it.split(" ")
+        val link = File(libs, soname)
+        link.parentFile!!.mkdirs(); link.delete()
+        Os.symlink("${c.applicationInfo.nativeLibraryDir}/$packed", link.path)
+    }
+    return libs
+}
+
+fun tool(c: android.content.Context, name: String, folder: String) = thread {
+    try {
+        require(Regex("[\\w-]+").matches(folder)) { "Enter a folder name" }
+        val dir = File(htdocs(), folder)
+        require(dir.isDirectory) { "No folder $folder in pockethtdocs" }
+        val native = c.applicationInfo.nativeLibraryDir
+        val libs = linkLibs(c)
+        val ca = File(c.filesDir, "ca.pem")
+        ca.writeText(File("/system/etc/security/cacerts").listFiles().orEmpty().joinToString("\n") {
+            it.readText().substringBefore("-----END CERTIFICATE-----") + "-----END CERTIFICATE-----" })
+        val cmd = if (name == "npm") {
+            val npm = File(c.filesDir, "npm")
+            if (!File(npm, "bin/npm-cli.js").exists()) java.util.zip.ZipInputStream(c.assets.open("npm.zip")).use { zip ->
+                generateSequence { zip.nextEntry }.filter { !it.isDirectory }.forEach {
+                    val out = File(npm, it.name); out.parentFile!!.mkdirs()
+                    out.outputStream().use { o -> zip.copyTo(o) }
+                }
+            }
+            listOf("$native/libnode.so", "$npm/bin/npm-cli.js", "install", "--no-bin-links", "--ignore-scripts")
+        } else {
+            val phar = File(c.filesDir, "composer.phar")
+            c.assets.open("composer.phar").use { i -> phar.outputStream().use { i.copyTo(it) } }
+            listOf("$native/libphp.so", "-n", "-d", "curl.cainfo=$ca", "-d", "openssl.cafile=$ca",
+                "-d", "sys_temp_dir=${c.cacheDir}", phar.path, "install", "--no-interaction", "--no-scripts")
+        }
+        val builder = ProcessBuilder(cmd).directory(dir).redirectErrorStream(true)
+        builder.environment().putAll(mapOf("LD_LIBRARY_PATH" to libs.path, "HOME" to c.filesDir.path,
+            "TMPDIR" to c.cacheDir.path, "OPENSSL_CONF" to "/dev/null",
+            "SSL_CERT_FILE" to ca.path, "NODE_EXTRA_CA_CERTS" to ca.path))
+        Server.log("$name: installing in $folder")
+        val process = builder.start()
+        process.inputStream.bufferedReader().forEachLine { Server.log("$name: $it") }
+        Server.log("$name: finished with code ${process.waitFor()}")
+    } catch (e: Exception) { Server.log("$name: ${e.message}") }
+}
+
 class ServerService : Service() {
     private val groups = mutableMapOf<String, List<java.lang.Process>>()
     private var wake: PowerManager.WakeLock? = null
@@ -50,12 +97,7 @@ class ServerService : Service() {
         val started = mutableListOf<java.lang.Process>()
         try {
             val native = applicationInfo.nativeLibraryDir
-            val libs = File(filesDir, "lib").apply { mkdirs() }
-            assets.open("libs.txt").bufferedReader().forEachLine {
-                val (soname, packed) = it.split(" ")
-                val link = File(libs, soname)
-                link.parentFile!!.mkdirs(); link.delete(); Os.symlink("$native/$packed", link.path)
-            }
+            val libs = linkLibs(this)
             fun run(dir: File, vararg cmd: String) {
                 val p = ProcessBuilder(*cmd).directory(dir).redirectErrorStream(true)
                 p.environment().putAll(mapOf(
