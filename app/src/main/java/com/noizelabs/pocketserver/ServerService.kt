@@ -8,6 +8,9 @@ import androidx.compose.runtime.*
 import java.io.File
 import kotlin.concurrent.thread
 
+val WEB = listOf("nginx", "apache", "lighttpd")
+fun htdocs() = File(Environment.getExternalStorageDirectory(), "pockethtdocs")
+
 object Server {
     val running = mutableStateListOf<String>()
     val logs = mutableStateListOf<String>()
@@ -30,7 +33,7 @@ class ServerService : Service() {
         if (wake == null) wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pocketserver:run").apply { acquire() }
 
-        if (intent == null) listOf("web", "node").forEach {   // restarted by Android
+        if (intent == null) listOf("nginx", "apache", "lighttpd", "node").forEach {   // restarted by Android
             val port = prefs.getInt(it, 0); if (port > 0) start(it, port)
         } else {
             val name = intent.getStringExtra("name")!!
@@ -43,6 +46,7 @@ class ServerService : Service() {
 
     private fun start(name: String, port: Int) {
         if (name in groups) return
+        if (name in WEB) start("php", 9000)
         val started = mutableListOf<java.lang.Process>()
         try {
             val native = applicationInfo.nativeLibraryDir
@@ -50,7 +54,7 @@ class ServerService : Service() {
             assets.open("libs.txt").bufferedReader().forEachLine {
                 val (soname, packed) = it.split(" ")
                 val link = File(libs, soname)
-                link.delete(); Os.symlink("$native/$packed", link.path)
+                link.parentFile!!.mkdirs(); link.delete(); Os.symlink("$native/$packed", link.path)
             }
             fun run(dir: File, vararg cmd: String) {
                 val p = ProcessBuilder(*cmd).directory(dir).redirectErrorStream(true)
@@ -60,31 +64,37 @@ class ServerService : Service() {
                     "SSL_CERT_DIR" to "/system/etc/security/cacerts"))
                 started.add(p.start())
             }
-            if (name == "node") run(File(filesDir, "project"), "$native/libnode.so", "index.js")
-            else {
-                val dir = File(filesDir, "web").apply { mkdirs() }
-                val tmp = cacheDir.path
-                File(dir, "fpm.conf").writeText("""
-                    [global]
-                    daemonize = no
-                    error_log = $dir/php.log
-                    [www]
-                    listen = 127.0.0.1:9000
-                    pm = static
-                    pm.max_children = 2
-                    catch_workers_output = yes
-                """.trimIndent())
-                File(dir, "nginx.conf").writeText("""
-                    daemon off; master_process off; pid $dir/nginx.pid; error_log stderr;
+            val root = htdocs().apply { mkdirs() }.path
+            val dir = File(filesDir, "run/$name").apply { mkdirs() }
+            val tmp = cacheDir.path
+            val log = File(dir, "server.log").apply { writeText("") }
+            fun conf(text: String) = File(dir, "server.conf").apply { writeText(text.trimIndent()) }.path
+            when (name) {
+                "node" -> {
+                    val router = File(dir, "router.js")
+                    assets.open("router.js").use { i -> router.outputStream().use { i.copyTo(it) } }
+                    run(dir, "$native/libnode.so", router.path, root)
+                }
+                "php" -> run(dir, "$native/libphpfpm.so", "-n", "-F", "-p", dir.path, "-y",
+                    conf("""
+                        [global]
+                        error_log = $log
+                        [www]
+                        listen = 127.0.0.1:9000
+                        pm = static
+                        pm.max_children = 2
+                        catch_workers_output = yes
+                    """), "-d", "opcache.enable=0", "-d", "sys_temp_dir=$tmp", "-d", "session.save_path=$tmp")
+                "nginx" -> run(dir, "$native/libnginx.so", "-p", dir.path, "-e", "stderr", "-c", conf("""
+                    daemon off; master_process off; pid $dir/pid; error_log stderr;
                     events { worker_connections 64; }
                     http {
                       types { text/html html; text/css css; application/javascript js; image/png png; image/jpeg jpg; image/svg+xml svg; }
-                      default_type application/octet-stream;
-                      access_log $dir/access.log;
+                      access_log $log;
                       client_body_temp_path $tmp/body; fastcgi_temp_path $tmp/fcgi; proxy_temp_path $tmp/proxy;
                       uwsgi_temp_path $tmp/uwsgi; scgi_temp_path $tmp/scgi;
                       server {
-                        listen 127.0.0.1:$port; root $filesDir/www; index index.php index.html;
+                        listen 127.0.0.1:$port; root $root; index index.php index.html;
                         location ~ \.php${'$'} {
                           try_files ${'$'}uri =404;
                           fastcgi_pass 127.0.0.1:9000;
@@ -96,17 +106,38 @@ class ServerService : Service() {
                           fastcgi_param CONTENT_TYPE ${'$'}content_type;
                           fastcgi_param CONTENT_LENGTH ${'$'}content_length;
                           fastcgi_param HTTP_COOKIE ${'$'}http_cookie;
-                          fastcgi_param SERVER_PROTOCOL ${'$'}server_protocol;
                         }
                       }
                     }
-                """.trimIndent())
-                val access = File(dir, "access.log").apply { writeText("") }
-                run(dir, "$native/libphpfpm.so", "-n", "-F", "-p", dir.path, "-y", "$dir/fpm.conf",
-                    "-d", "opcache.enable=0", "-d", "sys_temp_dir=$tmp", "-d", "session.save_path=$tmp")
-                run(dir, "$native/libnginx.so", "-p", dir.path, "-e", "stderr", "-c", "$dir/nginx.conf")
-                run(dir, "/system/bin/tail", "-f", access.path)
+                """))
+                "apache" -> {
+                    val mods = listOf("mpm_prefork", "mpm_worker", "mpm_event", "unixd", "authz_core", "mime", "dir", "log_config", "proxy", "proxy_fcgi")
+                        .filter { File(libs, "apache/mod_$it.so").exists() }
+                    val mpm = mods.firstOrNull { it.startsWith("mpm") }
+                    val load = mods.filter { !it.startsWith("mpm") || it == mpm }
+                        .joinToString("\n") { "LoadModule ${it}_module $libs/apache/mod_$it.so" }
+                    run(dir, "$native/libhttpd.so", "-X", "-d", dir.path, "-f", conf(listOf(load,
+                        "ServerName 127.0.0.1", "Listen 127.0.0.1:$port", "PidFile $dir/pid",
+                        "DefaultRuntimeDir $dir", "Mutex file:$dir default", "ErrorLog $log",
+                        "DocumentRoot $root", "DirectoryIndex index.php index.html",
+                        "TypesConfig /dev/null", "AddType text/html .html", "AddType text/css .css",
+                        "AddType application/javascript .js",
+                        "<Directory $root>", "Require all granted", "</Directory>",
+                        "<FilesMatch \"\\.php$\">", "SetHandler proxy:fcgi://127.0.0.1:9000", "</FilesMatch>").joinToString("\n")))
+                }
+                "lighttpd" -> run(dir, "$native/liblighttpd.so", "-D", "-m", "$libs/lighttpd", "-f", conf("""
+                    server.modules = ("mod_indexfile", "mod_fastcgi", "mod_staticfile")
+                    server.document-root = "$root"
+                    server.bind = "127.0.0.1"
+                    server.port = $port
+                    server.errorlog = "$log"
+                    server.upload-dirs = ("$tmp")
+                    index-file.names = ("index.php", "index.html")
+                    mimetype.assign = (".html" => "text/html", ".css" => "text/css", ".js" => "application/javascript")
+                    fastcgi.server = (".php" => (("host" => "127.0.0.1", "port" => 9000)))
+                """))
             }
+            run(dir, "/system/bin/tail", "-f", log.path)
             groups[name] = started
             Server.running.add(name)
             prefs.edit().putInt(name, port).apply()
@@ -133,6 +164,7 @@ class ServerService : Service() {
         groups.remove(name)?.forEach { it.destroy() }
         Server.running.remove(name)
         prefs.edit().remove(name).apply()
+        if (name in WEB && WEB.none { it in groups }) stop("php")
     }
 
     override fun onDestroy() {
