@@ -23,9 +23,9 @@ fun unzip(input: java.io.InputStream, target: File) = java.util.zip.ZipInputStre
 
 fun pythonHome(c: Context): File = synchronized(lock) {
     val home = File(c.filesDir, "python")
-    if (!File(home, "ready").exists()) {
+    if (!File(home, "ready2").exists()) {
         unzip(c.assets.open("python.zip"), File(home, "lib").apply { mkdirs() })
-        File(home, "ready").writeText("1")
+        File(home, "ready2").writeText("1")
     }
     home
 }

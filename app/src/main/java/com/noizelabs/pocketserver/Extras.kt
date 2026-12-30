@@ -37,6 +37,7 @@ fun shell(c: Context, command: String, folder: String, sink: (String) -> Unit = 
         if (!phar.exists()) c.assets.open("composer.phar").use { i -> phar.outputStream().use { i.copyTo(it) } }
         val ca = caFile(c)
         val script = "npm(){ node $npm/bin/npm-cli.js \"\$@\" --no-bin-links --ignore-scripts; }\n" +
+            "pip(){ python -m pip \"\$@\"; }\n" +
             "composer(){ $native/libphp.so -d curl.cainfo=$ca -d openssl.cafile=$ca $phar \"\$@\" --no-interaction --no-scripts; }\n$command"
         val builder = ProcessBuilder("/system/bin/sh", "-c", script).directory(dir).redirectErrorStream(true)
         builder.environment().putAll(mapOf("PATH" to "$bin:/system/bin", "LD_LIBRARY_PATH" to libs.path,

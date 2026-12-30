@@ -176,7 +176,7 @@ class ServerService : Service() {
 
     private fun start(name: String, port: Int) {
         if (name in groups) return
-        if (name == "python" && !File(filesDir, "python/ready").exists()) {
+        if (name == "python" && !File(filesDir, "python/ready2").exists()) {
             if (!preparing) {
                 preparing = true
                 Server.log("python: unpacking, first run only")
@@ -222,7 +222,8 @@ class ServerService : Service() {
                 "python" -> {
                     
                     val app = File(root, "python")
-                    val args = if (File(app, "main.py").exists()) arrayOf("-u", "main.py")
+                    val entry = listOf("main.py", "app.py").firstOrNull { File(app, it).exists() }
+                    val args = if (entry != null) arrayOf("-u", entry)
                         else arrayOf("-u", "-m", "http.server", "$port", "--bind", "127.0.0.1", "--directory", root)
                     run(if (app.isDirectory) app else dir, "$native/libpythonbin.so", *args)
                 }
