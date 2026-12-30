@@ -23,7 +23,7 @@ fun linkLibs(c: android.content.Context): File {
     c.assets.open("libs.txt").bufferedReader().forEachLine {
         val (soname, packed) = it.split(" ")
         val link = File(libs, soname)
-        link.parentFile!!.mkdirs(); link.delete()
+        link.parentFile!!.mkdirs(); if (runCatching { Os.readlink(link.path) }.getOrNull() == c.applicationInfo.nativeLibraryDir + "/" + packed) return@forEachLine; link.delete()
         Os.symlink("${c.applicationInfo.nativeLibraryDir}/$packed", link.path)
     }
     return libs
