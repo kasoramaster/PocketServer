@@ -53,3 +53,5 @@ shutil.copy(deb("git") / "libexec/git-core/git-remote-http", jni / "libgitremote
 lib = next((deb("python") / "lib").glob("python3.*"))
 shutil.rmtree(lib / "test", ignore_errors=True)
 shutil.make_archive(str(assets / "python"), "zip", lib.parent, lib.name)
+for src, out in (("mariadb", "libmariadbcli.so"), ("mariadb-dump", "libmariadbdump.so")):
+    shutil.copy(deb("mariadb") / "bin" / src, jni / out)

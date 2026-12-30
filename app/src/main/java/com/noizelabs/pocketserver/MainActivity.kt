@@ -65,16 +65,16 @@ class MainActivity : ComponentActivity() {
     }
 
 
-    private val services = listOf("nginx" to 8080, "apache" to 8081, "lighttpd" to 8082, "node" to 3000, "mariadb" to 3306, "python" to 8000, "redis" to 6379)
-    private val label = mapOf("nginx" to "Nginx", "apache" to "Apache", "lighttpd" to "Lighttpd", "node" to "Node.js", "mariadb" to "MariaDB", "python" to "Python", "redis" to "Redis")
-    private fun port(n: String) = getSharedPreferences("ports", MODE_PRIVATE).getInt(n, services.first { it.first == n }.second)
+    val services = listOf("nginx" to 8080, "apache" to 8081, "lighttpd" to 8082, "node" to 3000, "mariadb" to 3306, "python" to 8000, "redis" to 6379)
+    val label = mapOf("nginx" to "Nginx", "apache" to "Apache", "lighttpd" to "Lighttpd", "node" to "Node.js", "mariadb" to "MariaDB", "python" to "Python", "redis" to "Redis")
+    fun port(n: String) = getSharedPreferences("ports", MODE_PRIVATE).getInt(n, services.first { it.first == n }.second)
 
-    private fun toggle(n: String, on: Boolean) {
+    fun toggle(n: String, on: Boolean) {
         if (on && !canUseFiles()) { allowFiles(); return }
         startForegroundService(Intent(this, ServerService::class.java).putExtra("name", n).putExtra("port", if (on) port(n) else 0))
     }
 
-    private fun open(path: String) {
+    fun open(path: String) {
         val web = WEB.firstOrNull { it in Server.running } ?: run { Server.log("Start a web server first"); return }
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://localhost:${port(web)}/$path")))
     }
@@ -98,9 +98,12 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { Server.log("phpMyAdmin: ${e.message}") }
     }
 
+    private var openServers: () -> Unit = {}
+
     @Composable
     fun App() {
         var tab by remember { mutableIntStateOf(0) }
+        openServers = { tab = 1 }
         val notify = rememberLauncherForActivityResult(RequestPermission()) {}
         LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notify.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
         Scaffold(containerColor = Color.Black, contentWindowInsets = WindowInsets.safeDrawing, bottomBar = {
@@ -139,7 +142,7 @@ class MainActivity : ComponentActivity() {
                         Item("Network & ports", "Edit ports on the Servers tab") { tab = 1 }
                         Item("Appearance", "Green and black") {}
                         Item("Runtime preferences", "PHP switching not built yet") {}
-                        Item("About PocketServer", "Version 0.7 · Noize Labs") {}
+                        Item("About PocketServer", "Version 0.8 · Noize Labs") {}
                     }
                 }
             }
@@ -173,7 +176,7 @@ class MainActivity : ComponentActivity() {
         var text by remember { mutableStateOf(port(n).toString()) }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).clickable { detail = n; openServers() }) {
                 Text(label[n]!!, color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(if (on) "● Running · ${port(n)}" else "● Stopped · ${port(n)}", color = if (on) Green else Muted, fontSize = 11.sp)
             }
@@ -210,6 +213,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     fun Servers() {
+        if (detail != "") { ServerScreen(detail); return }
         Title("Servers", "Manage your local services independently.")
         services.forEach { Service(it.first, true) }
         Text("PHP-FPM starts and stops with the web servers.", color = Muted, fontSize = 12.sp)
