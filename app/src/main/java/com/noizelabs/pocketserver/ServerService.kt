@@ -242,7 +242,7 @@ class ServerService : Service() {
                     }
                 """))
                 "apache" -> {
-                    val mods = listOf("mpm_prefork", "mpm_worker", "mpm_event", "unixd", "authz_core", "mime", "dir", "log_config", "proxy", "proxy_fcgi")
+                    val mods = listOf("mpm_prefork", "mpm_worker", "mpm_event", "unixd", "authz_core", "mime", "dir", "log_config", "proxy", "proxy_fcgi", "rewrite", "headers", "expires", "filter", "deflate", "env", "setenvif", "alias", "autoindex", "negotiation", "authz_host", "authz_user", "authn_core", "authn_file", "auth_basic", "access_compat")
                         .filter { File(libs, "apache/mod_$it.so").exists() }
                     val mpm = mods.firstOrNull { it.startsWith("mpm") }
                     val load = mods.filter { !it.startsWith("mpm") || it == mpm }
@@ -253,7 +253,7 @@ class ServerService : Service() {
                         "DocumentRoot $root", "DirectoryIndex index.php index.html",
                         "TypesConfig /dev/null", "AddType text/html .html", "AddType text/css .css",
                         "AddType application/javascript .js",
-                        "<Directory $root>", "Require all granted", "</Directory>",
+                        "<Directory $root>", "Require all granted", "AllowOverride All", "Options FollowSymLinks", "</Directory>",
                         "<FilesMatch \"\\.php$\">", "SetHandler proxy:fcgi://127.0.0.1:9000", "</FilesMatch>").joinToString("\n")))
                 }
                 "lighttpd" -> run(dir, "$native/liblighttpd.so", "-D", "-m", "$libs/lighttpd", "-f", conf("""
