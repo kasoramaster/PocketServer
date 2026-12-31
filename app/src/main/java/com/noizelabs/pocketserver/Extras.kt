@@ -15,8 +15,7 @@ fun caFile(c: Context) = File(c.filesDir, "ca.pem").apply {
         it.readText().substringBefore("-----END CERTIFICATE-----") + "-----END CERTIFICATE-----" })
 }
 
-fun shell(c: Context, command: String, folder: String, sink: (String) -> Unit = { Server.log(it) }) = thread {
-    try {
+fun shellProcess(c: Context, command: String, folder: String): ProcessBuilder {
         val dir = File(htdocs(), folder)
         require(!folder.contains("..") && dir.isDirectory) { "No folder $folder" }
         val libs = linkLibs(c)
@@ -45,6 +44,12 @@ fun shell(c: Context, command: String, folder: String, sink: (String) -> Unit = 
             "SSL_CERT_FILE" to ca.path, "PIP_CERT" to ca.path, "NODE_EXTRA_CA_CERTS" to ca.path, "GIT_SSL_CAINFO" to ca.path,
             "GIT_EXEC_PATH" to bin.path, "GIT_TEMPLATE_DIR" to "", "GIT_CONFIG_COUNT" to "1",
             "GIT_CONFIG_KEY_0" to "safe.directory", "GIT_CONFIG_VALUE_0" to "*"))
+        return builder
+}
+
+fun shell(c: Context, command: String, folder: String, sink: (String) -> Unit = { Server.log(it) }) = thread {
+    try {
+        val builder = shellProcess(c, command, folder)
         Server.log("$ $command")
         val p = builder.start()
         p.inputStream.bufferedReader().forEachLine { sink(it) }

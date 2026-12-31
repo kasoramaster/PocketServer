@@ -1,10 +1,8 @@
 ## Added
-- AI assistant with your own API key (Gemini, DeepSeek or compatible)
-- Read-only screen reading from the floating bubble
-- Common .htaccess rules on Nginx and lighttpd
+- Apps screen for long-running projects, with auto restart
 
 ## Fixed
-- Theme build error
+- App icon uses PNG images
 
 ## Removed
 - Nothing

@@ -77,11 +77,13 @@ fun dbPassword(c: android.content.Context): String {
 
 class ServerService : Service() {
     private var preparing = false
+    private var pending = 0
+    private val restarts = mutableMapOf<String, Int>()
     private var ftp: org.apache.ftpserver.FtpServer? = null
     private fun mode() = getSharedPreferences("perf", 0).getInt("mode", 1)
 
     private fun wanted() = getSharedPreferences("wanted", MODE_PRIVATE)
-    private fun idle() = groups.isEmpty() && !preparing && !(wanted().all.isNotEmpty() &&
+    private fun idle() = groups.isEmpty() && !preparing && pending == 0 && !(wanted().all.isNotEmpty() &&
         getSharedPreferences("jobs", 0).getBoolean("on", true) && jobs(this).any { it.getString("action") == "keep" && it.getBoolean("active") })
 
     private val ticker = object : Runnable {
@@ -167,7 +169,7 @@ class ServerService : Service() {
         } else {
             val name = intent.getStringExtra("name")!!
             val port = intent.getIntExtra("port", 0)
-            if (port > 0) { wanted().edit().putInt(name, port).apply(); start(name, port) }
+            if (port > 0) { restarts.remove(name); wanted().edit().putInt(name, port).apply(); start(name, port) }
             else { wanted().edit().remove(name).apply(); stop(name) }
         }
         if (idle()) stopSelf()
@@ -312,6 +314,12 @@ class ServerService : Service() {
                     ${lighttpdRules(File(root))}
                 """))
             }
+            if (name.startsWith("app:")) {
+                val app = appConfig(this, name)
+                val builder = shellProcess(this, "exec " + app.getString("command"), name.removePrefix("app:"))
+                builder.environment()["PORT"] = "$port"
+                started.add(builder.start())
+            }
             run(dir, "/system/bin/tail", "-f", log.path)
             groups[name] = started
             Server.running.add(name)
@@ -324,6 +332,11 @@ class ServerService : Service() {
                     Server.main.post {
                         if (groups[name] === started) {
                             Server.log("$name: a process exited with code $code"); stop(name)
+                            val tries = restarts.getOrDefault(name, 0)
+                            if (name.startsWith("app:") && appConfig(this, name).optBoolean("restart") && tries < 5) {
+                                restarts[name] = tries + 1; pending++
+                                Server.main.postDelayed({ pending--; if (wanted().contains(name)) start(name, port); if (idle()) stopSelf() }, 3000)
+                            }
                             if (idle()) stopSelf()
                         }
                     }
