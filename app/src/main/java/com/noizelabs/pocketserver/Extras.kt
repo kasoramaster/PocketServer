@@ -35,7 +35,7 @@ fun shell(c: Context, command: String, folder: String, sink: (String) -> Unit = 
         }
         val phar = File(c.filesDir, "composer.phar")
         if (!phar.exists()) c.assets.open("composer.phar").use { i -> phar.outputStream().use { i.copyTo(it) } }
-        val ca = caFile(c)
+        val ca = caFile(c); File(pythonHome(c), "lib").listFiles()?.forEach { ca.copyTo(File(it, "site-packages/pip/_vendor/certifi/cacert.pem"), true) }
         val script = "npm(){ node $npm/bin/npm-cli.js \"\$@\" --no-bin-links --ignore-scripts; }\n" +
             "pip(){ python -m pip \"\$@\"; }\n" +
             "composer(){ $native/libphp.so -d curl.cainfo=$ca -d openssl.cafile=$ca $phar \"\$@\" --no-interaction --no-scripts; }\n$command"
