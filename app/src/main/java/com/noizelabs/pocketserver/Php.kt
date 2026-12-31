@@ -80,7 +80,7 @@ fun PhpScreen(c: Context) {
                 (phpVersions(c) + "").forEach { v ->
                     val select = {
                         version = v; c.getSharedPreferences("php", 0).edit().putString("v", v).apply()
-                        if (on) { service(0); Server.log("PHP stopped. Switch it on again to use the new version") }
+                        if (on) { service(0); Server.main.postDelayed({ service(9000) }, 1500) }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(v == version, select)
