@@ -62,6 +62,7 @@ fun MysqlScreen(c: Context) {
     val log = File(c.filesDir, "run/mariadb/server.log")
     TextButton({ if (page == "") detail = "" else page = "" }) { Text("Back") }
     when (page) {
+        "sql" -> SqlRunner(c)
         "config" -> {
             Field(text, "my.cnf") { text = it }
             Button({ dbConfig(c).writeText(text); Server.log("my.cnf saved. Restart MariaDB"); page = "" }) { Text("Save") }
@@ -85,6 +86,7 @@ fun MysqlScreen(c: Context) {
                 })
             }
             Action("MySQL (MariaDB) version", NAMES[version]!!) { if (on) Server.log("Stop MariaDB first") else pick = true }
+            Action("SQL commands", "Open") { page = "sql" }
             Action("Configuration", "Edit") { text = dbConfig(c).readText(); page = "config" }
             Action("External DB directory", "Edit") { if (on) Server.log("Stop MariaDB first") else page = "dir" }
             Row(verticalAlignment = Alignment.CenterVertically) {
