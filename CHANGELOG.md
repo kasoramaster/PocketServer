@@ -1,9 +1,10 @@
 ## Added
-- New sectioned design with four tabs
-- Five themes: Emerald, Ocean, Violet, Amber, Crimson
+- AI assistant with your own API key (Gemini, DeepSeek or compatible)
+- Read-only screen reading from the floating bubble
+- Common .htaccess rules on Nginx and lighttpd
 
 ## Fixed
-- Nothing
+- Theme build error
 
 ## Removed
-- Old Projects tab (now on Home)
+- Nothing

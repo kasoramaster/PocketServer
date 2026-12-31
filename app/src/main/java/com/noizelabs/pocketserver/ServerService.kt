@@ -268,6 +268,7 @@ class ServerService : Service() {
                       uwsgi_temp_path $tmp/uwsgi; scgi_temp_path $tmp/scgi;
                       server {
                         listen 127.0.0.1:$port; root $root; index index.php index.html;
+                        ${nginxRules(File(root))}
                         location ~ \.php${'$'} {
                           try_files ${'$'}uri =404;
                           fastcgi_pass 127.0.0.1:9000;
@@ -299,7 +300,7 @@ class ServerService : Service() {
                         "<FilesMatch \"\\.php$\">", "SetHandler proxy:fcgi://127.0.0.1:9000", "</FilesMatch>").joinToString("\n")))
                 }
                 "lighttpd" -> run(dir, "$native/liblighttpd.so", "-D", "-m", "$libs/lighttpd", "-f", conf("""
-                    server.modules = ("mod_indexfile", "mod_fastcgi", "mod_staticfile")
+                    server.modules = ("mod_indexfile", "mod_access", "mod_rewrite", "mod_fastcgi", "mod_staticfile")
                     server.document-root = "$root"
                     server.bind = "127.0.0.1"
                     server.port = $port
@@ -308,6 +309,7 @@ class ServerService : Service() {
                     index-file.names = ("index.php", "index.html")
                     mimetype.assign = (".html" => "text/html", ".css" => "text/css", ".js" => "application/javascript")
                     fastcgi.server = (".php" => (("host" => "127.0.0.1", "port" => 9000)))
+                    ${lighttpdRules(File(root))}
                 """))
             }
             run(dir, "/system/bin/tail", "-f", log.path)

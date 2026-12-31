@@ -59,6 +59,11 @@ fun showBubble(c: Context) {
             moved = true; params.x = px + (e.rawX - x0).toInt(); params.y = py + (e.rawY - y0).toInt()
             manager.updateViewLayout(view, params)
         }
+        if (e.action == MotionEvent.ACTION_UP && !moved && e.eventTime - e.downTime > 500) {
+            val text = ScreenReader.instance?.read()
+            if (!text.isNullOrBlank()) aiDraft = "About this screen:\n$text"
+            detail = "ai"
+        }
         if (e.action == MotionEvent.ACTION_UP && !moved)
             c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true

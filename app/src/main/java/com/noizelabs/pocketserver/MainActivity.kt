@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
     fun Route(route: String) {
         val tool = route.removePrefix("tool:")
         when (route) {
+            "ai" -> AiScreen(this)
             "php" -> PhpScreen(this)
             "mariadb" -> MysqlScreen(this)
             "ftp" -> FtpScreen(this)
@@ -170,6 +171,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         SectionLabel("Shortcuts")
+        NavCard("AI", "Assistant", "Ask with your own API key") { detail = "ai" }
         NavCard("▤", "Projects", "Websites in pockethtdocs") { detail = "projects" }
         NavCard("{}", "Code editor", "Edit your files") { editor() }
         NavCard("≡", "Logs", "Copy or clear") { detail = "logs" }
