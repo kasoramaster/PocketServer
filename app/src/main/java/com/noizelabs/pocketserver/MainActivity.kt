@@ -25,18 +25,12 @@ import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import kotlin.concurrent.thread
 
-val Surf = Color(0xFF07140D)
-val Muted = Color(0xFF8FA899)
-val Green = Color(0xFF39E87C)
-val Ink = Color(0xFF03140B)
-val Back = Brush.verticalGradient(listOf(Color(0xFF0B3D24), Color(0xFF020805), Color.Black))
-val Go = Brush.horizontalGradient(listOf(Color(0xFF7CFF9B), Color(0xFF00A862)))
-val Panel = Brush.linearGradient(listOf(Color(0xFF103A26), Color(0xFF07140D)))
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         enableEdgeToEdge()
+        theme = THEMES.firstOrNull { it.name == getSharedPreferences("ui", MODE_PRIVATE).getString("theme", "") } ?: THEMES[0]
         setContent { MaterialTheme(darkColorScheme(primary = Green, onPrimary = Ink, background = Color.Black, surface = Surf)) { App() } }
     }
 
@@ -98,53 +92,31 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { Server.log("phpMyAdmin: ${e.message}") }
     }
 
-    private var openServers: () -> Unit = {}
+    private val glyph = mapOf("nginx" to "N", "apache" to "A", "lighttpd" to "L", "node" to "JS", "mariadb" to "DB", "python" to "Py", "redis" to "R")
+    private val tools = mapOf("Terminal" to ">_", "Git" to "⑂", "File manager" to "▤", "Scheduler" to "◷", "No-IP" to "IP", "Mail" to "✉")
 
     @Composable
     fun App() {
         var tab by remember { mutableIntStateOf(0) }
-        var updates by remember { mutableStateOf(false) }
-        openServers = { tab = 1 }
-        UpdateDialog(this)
         val notify = rememberLauncherForActivityResult(RequestPermission()) {}
         LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notify.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        UpdateDialog(this)
+        BackHandler(detail != "" || tab != 0) { if (detail != "") detail = "" else tab = 0 }
         Scaffold(containerColor = Color.Black, contentWindowInsets = WindowInsets.safeDrawing, bottomBar = {
             NavigationBar(containerColor = Ink) {
-                listOf("Home" to "⌂", "Servers" to "▣", "Projects" to "▤", "Tools" to "⌘", "Settings" to "⚙").forEachIndexed { i, t ->
-                    NavigationBarItem(tab == i, { tab = i }, { Text(t.second, fontSize = 21.sp) }, label = { Text(t.first, fontSize = 10.sp) })
+                listOf("Home" to "⌂", "Servers" to "▣", "Tools" to "⌘", "Settings" to "⚙").forEachIndexed { i, t ->
+                    NavigationBarItem(tab == i, { tab = i; detail = "" }, { Text(t.second, fontSize = 20.sp) }, label = { Text(t.first) })
                 }
             }
         }) { pad ->
-            Column(Modifier.fillMaxSize().background(Back).padding(pad).verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                when (tab) {
-                    0 -> Dashboard { tab = 1 }
-                    1 -> Servers()
-                    2 -> Projects()
-                    3 -> Tools()
-                    else -> if (updates) UpdatesScreen(applicationContext) { updates = false } else {
-                        Title("Settings", "Configure your PocketServer environment.")
-                        Item("Storage", "Allow access to pockethtdocs") { allowFiles() }
-                        val perf = getSharedPreferences("perf", MODE_PRIVATE)
-                        var mode by remember { mutableIntStateOf(perf.getInt("mode", 1)) }
-                        Item("Performance mode", listOf("Battery saver", "Balanced", "Performance")[mode] + ". Tap to change, then stop all") {
-                            mode = (mode + 1) % 3; perf.edit().putInt("mode", mode).apply()
-                        }
-                        Item("Floating bubble", "Tap to turn on or off") {
-                            if (!Settings.canDrawOverlays(this@MainActivity))
-                                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                            else {
-                                val on = !perf.getBoolean("bubble", false)
-                                perf.edit().putBoolean("bubble", on).apply()
-                                if (on) showBubble(applicationContext) else hideBubble(applicationContext)
-                                Server.log(if (on) "Bubble on" else "Bubble off")
-                            }
-                        }
-                        Item("Background running", "Exempt from battery limits") { allowBackground() }
-                        Item("Network & ports", "Edit ports on the Servers tab") { tab = 1 }
-                        Item("Appearance", "Green and black") {}
-                        Item("Updates and release notes", "Version ${appVersion(applicationContext)}") { updates = true }
-                        Item("About PocketServer", "Version ${appVersion(applicationContext)} · Noize Labs") {}
+            key(tab, detail) {
+                Column(Modifier.fillMaxSize().background(Back).padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (detail != "") Route(detail) else when (tab) {
+                        0 -> Home()
+                        1 -> Servers()
+                        2 -> Tools()
+                        else -> SettingsPage()
                     }
                 }
             }
@@ -152,86 +124,141 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    fun Title(title: String, sub: String) = Column {
-        Text(title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text(sub, color = Muted, fontSize = 12.sp)
+    fun Route(route: String) {
+        val tool = route.removePrefix("tool:")
+        when (route) {
+            "php" -> PhpScreen(this)
+            "mariadb" -> MysqlScreen(this)
+            "ftp" -> FtpScreen(this)
+            "redis" -> RedisScreen(this)
+            in label.keys -> ServerScreen(route)
+            "updates" -> UpdatesScreen(applicationContext) { detail = "" }
+            else -> {
+                TextButton({ detail = "" }) { Text("‹ Back") }
+                when (route) {
+                    "themes" -> { Title("Themes", "Pick your colour."); ThemePicker { getSharedPreferences("ui", MODE_PRIVATE).edit().putString("theme", it).apply() } }
+                    "projects" -> Projects()
+                    "logs" -> Logs()
+                    else -> {
+                        Title(tool, "")
+                        when (tool) {
+                            "Terminal" -> Terminal(applicationContext, false)
+                            "Git" -> Terminal(applicationContext, true)
+                            "File manager" -> FileManager()
+                            "Scheduler" -> Scheduler(applicationContext)
+                            "No-IP" -> NoIp(applicationContext)
+                            "Mail" -> Mail(applicationContext)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Composable
-    fun Item(title: String, sub: String, click: () -> Unit) =
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Panel).clickable(onClick = click).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(title, color = Color.White, fontWeight = FontWeight.SemiBold); Text(sub, color = Muted, fontSize = 11.sp) }
-            Text("›", color = Green, fontSize = 25.sp)
+    fun Home() {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Title("PocketServer", "Noize Labs · ${appVersion(applicationContext)}") }
+            Image(painterResource(R.drawable.ic_logo), null, Modifier.size(56.dp))
         }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Panel).padding(18.dp)) {
+            Text("${Server.running.size} services running", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(Server.running.joinToString { label[it] ?: it.uppercase() }.ifEmpty { "Everything is stopped" }, color = Muted, fontSize = 12.sp)
+            Row {
+                TextButton({ services.forEach { if (it.first !in Server.running) toggle(it.first, true) } }) { Text("Start all") }
+                TextButton({ Server.running.toList().forEach { startForegroundService(Intent(this@MainActivity, ServerService::class.java).putExtra("name", it).putExtra("port", 0)) } }) { Text("Stop all") }
+            }
+        }
+        SectionLabel("Shortcuts")
+        NavCard("▤", "Projects", "Websites in pockethtdocs") { detail = "projects" }
+        NavCard("{}", "Code editor", "Edit your files") { editor() }
+        NavCard("≡", "Logs", "Copy or clear") { detail = "logs" }
+    }
+
+    private fun editor() { if (canUseFiles()) startActivity(Intent(this, EditorActivity::class.java)) else allowFiles() }
 
     @Composable
-    fun Metric(title: String, value: String, sub: String, modifier: Modifier) =
-        Column(modifier.clip(RoundedCornerShape(17.dp)).background(Panel).padding(15.dp)) {
-            Text(title, color = Muted, fontSize = 11.sp)
-            Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(sub, color = Muted, fontSize = 10.sp)
+    fun Servers() {
+        Title("Servers", "Tap a name for its settings.")
+        listOf("Web" to listOf("nginx", "apache", "lighttpd"), "Apps" to listOf("node", "python"), "Data" to listOf("mariadb", "redis")).forEach { (group, names) ->
+            SectionLabel(group)
+            names.forEach { Service(it, false) }
         }
+        SectionLabel("Runtime and transfer")
+        NavCard("P", "PHP", "Version, console, configuration", active = "php" in Server.running) { detail = "php" }
+        NavCard("⇅", "FTP", "Users and access", active = "ftp" in Server.running) { detail = "ftp" }
+    }
 
     @Composable
     fun Service(n: String, editable: Boolean) {
         val on = n in Server.running
         var text by remember { mutableStateOf(port(n).toString()) }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f).clickable { detail = n; openServers() }) {
-                Text(label[n]!!, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(if (on) "● Running · ${port(n)}" else "● Stopped · ${port(n)}", color = if (on) Green else Muted, fontSize = 11.sp)
-            }
-            if (editable) OutlinedTextField(text, {
-                text = it.filter(Char::isDigit).take(5)
-                text.toIntOrNull()?.takeIf { p -> p in 1024..65535 && p != 9000 }?.let { p -> getSharedPreferences("ports", MODE_PRIVATE).edit().putInt(n, p).apply() }
-            }, Modifier.width(90.dp), enabled = !on, singleLine = true, label = { Text("Port") })
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NavCard(glyph[n]!!, label[n]!!, if (on) "Running · ${port(n)}" else "Stopped · ${port(n)}", Modifier.weight(1f), on) { detail = n }
             Switch(on, { toggle(n, it) })
         }
+        if (editable) Field(text, "Port") {
+            text = it.filter(Char::isDigit).take(5)
+            text.toIntOrNull()?.takeIf { p -> p in 1024..65535 && p != 9000 }?.let { p -> getSharedPreferences("ports", MODE_PRIVATE).edit().putInt(n, p).apply() }
+        }
     }
 
     @Composable
-    fun Dashboard(manage: () -> Unit) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text("Noize Labs", color = Green, fontSize = 11.sp); Title("PocketServer", "Your web server, anywhere.") }
-            Image(painterResource(R.drawable.ic_logo), null, Modifier.size(56.dp))
-        }
-        val count = Server.running.size
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Panel).padding(20.dp)) {
-            Text(if (count > 0) "Environment running" else "Ready to develop?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("$count of ${services.size} services running", color = Muted, fontSize = 12.sp)
-            Row {
-                TextButton({ services.forEach { if (it.first !in Server.running) toggle(it.first, true) } }) { Text("Start all") }
-                TextButton({ Server.running.toList().forEach { toggle(it, false) } }) { Text("Stop all") }
-                TextButton(manage) { Text("Manage") }
+    fun Tools() {
+        Title("Tools", "Grouped by task.")
+        val board = androidx.compose.ui.platform.LocalClipboardManager.current
+        SectionLabel("Develop")
+        NavCard("{}", "Code editor", "Tabs and highlighting") { editor() }
+        listOf("Terminal", "Git", "File manager").forEach { NavCard(tools[it]!!, it, "Open") { detail = "tool:$it" } }
+        SectionLabel("Database")
+        NavCard("PM", "phpMyAdmin", "Start MariaDB and a web server") { installPma() }
+        NavCard("Ad", "Adminer", "Start MariaDB and a web server") { open("adminer/index.php") }
+        NavCard("🔑", "Database password", "User admin. Tap to copy") { board.setText(androidx.compose.ui.text.AnnotatedString(dbPassword(applicationContext))) }
+        SectionLabel("Automate and send")
+        listOf("Scheduler", "Mail", "No-IP").forEach { NavCard(tools[it]!!, it, "Open") { detail = "tool:$it" } }
+        SectionLabel("Add-ons")
+        NavCard("W", "WordPress", "Download into pockethtdocs") { wordpress() }
+    }
+
+    @Composable
+    fun SettingsPage() {
+        val perf = getSharedPreferences("perf", MODE_PRIVATE)
+        var mode by remember { mutableIntStateOf(perf.getInt("mode", 1)) }
+        Title("Settings", "")
+        SectionLabel("Appearance")
+        NavCard("◐", "Theme", theme.name) { detail = "themes" }
+        NavCard("●", "Floating bubble", "Tap to turn on or off") {
+            if (!Settings.canDrawOverlays(this@MainActivity))
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            else {
+                val on = !perf.getBoolean("bubble", false)
+                perf.edit().putBoolean("bubble", on).apply()
+                if (on) showBubble(applicationContext) else hideBubble(applicationContext)
+                Server.log(if (on) "Bubble on" else "Bubble off")
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Metric("Projects", "${htdocs().listFiles()?.count { it.isDirectory } ?: 0}", "pockethtdocs", Modifier.weight(1f))
-            Metric("Database", if ("mariadb" in Server.running) "Online" else "Offline", "MariaDB · ${port("mariadb")}", Modifier.weight(1f))
+        SectionLabel("System")
+        NavCard("▤", "File access", "Allow pockethtdocs") { allowFiles() }
+        NavCard("∞", "Background running", "Exempt from battery limits") { allowBackground() }
+        NavCard("⚡", "Performance", listOf("Battery saver", "Balanced", "Performance")[mode] + " · tap to change") {
+            mode = (mode + 1) % 3; perf.edit().putInt("mode", mode).apply()
         }
-        services.forEach { Service(it.first, false) }
+        SectionLabel("About")
+        NavCard("↑", "Updates and release notes", "Version ${appVersion(applicationContext)}") { detail = "updates" }
     }
 
     @Composable
-    fun Servers() {
-        if (detail == "mariadb") { MysqlScreen(this); return }
-        if (detail == "redis") { RedisScreen(this); return }
-        if (detail == "ftp") { FtpScreen(this); return }
-        if (detail == "php") { PhpScreen(this); return }
-        if (detail != "") { ServerScreen(detail); return }
-        Item("MySQL", "Version, backups, configuration") { detail = "mariadb" }
-        Item("Redis", "Password, configuration and console") { detail = "redis" }
-        Item("FTP", "Users, port and access") { detail = "ftp" }
-        Item("PHP", "Version, console, configuration and logs") { detail = "php" }
-        Title("Servers", "Manage your local services independently.")
-        services.forEach { Service(it.first, true) }
-        Text("PHP-FPM starts and stops with the web servers.", color = Muted, fontSize = 12.sp)
+    fun Title(title: String, sub: String) = Column {
+        Text(title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        if (sub.isNotEmpty()) Text(sub, color = Muted, fontSize = 12.sp)
     }
+
+    @Composable
+    fun Item(title: String, sub: String, click: () -> Unit) = NavCard("›", title, sub, click = click)
 
     @Composable
     fun Projects() {
-        Title("Websites & projects", "Folders inside pockethtdocs.")
+        Title("Projects", "Folders inside pockethtdocs.")
         val folders = htdocs().listFiles()?.filter { it.isDirectory }.orEmpty()
         if (folders.isEmpty()) Text("Create a folder in pockethtdocs to get started.", color = Muted)
         folders.forEach { f ->
@@ -245,36 +272,13 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    fun Tools() {
-        Title("Developer tools", "Everything you need in one place.")
-        var tool by remember { mutableStateOf("") }
+    fun Logs() {
+        Title("Logs", "Newest first.")
         val board = androidx.compose.ui.platform.LocalClipboardManager.current
-        fun copy(t: String) = board.setText(androidx.compose.ui.text.AnnotatedString(t))
-        if (tool != "") {
-            TextButton({ tool = "" }) { Text("All tools") }
-            when (tool) {
-                "File manager" -> FileManager()
-                "Terminal" -> Terminal(applicationContext, false)
-                "Git" -> Terminal(applicationContext, true)
-                "Scheduler" -> Scheduler(applicationContext)
-                "Mail" -> Mail(applicationContext)
-                else -> NoIp(applicationContext)
-            }
-        } else {
-            Item("phpMyAdmin", "Choose the database server at login") { installPma() }
-            Item("Adminer", "Start MariaDB and a web server first") { open("adminer/index.php") }
-            Item("Database password", "User admin. Tap to copy") { copy(dbPassword(applicationContext)) }
-            Item("Add-on: WordPress", "Download into pockethtdocs") { wordpress() }
-            Item("Code editor", "Tabs and highlighting for pockethtdocs") {
-                if (canUseFiles()) startActivity(Intent(this@MainActivity, EditorActivity::class.java)) else allowFiles()
-            }
-            listOf("File manager", "Terminal", "Git", "Scheduler", "No-IP", "Mail").forEach { n -> Item(n, "Open") { tool = n } }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Logs, newest first", Modifier.weight(1f), color = Color.White)
-            TextButton({ copy(Server.logs.joinToString("\n")) }) { Text("Copy") }
+        Row {
+            TextButton({ board.setText(androidx.compose.ui.text.AnnotatedString(Server.logs.joinToString("\n"))) }) { Text("Copy") }
             TextButton({ Server.logs.clear() }) { Text("Clear") }
         }
-        Server.logs.takeLast(100).asReversed().forEach { Text(it, color = Green, fontFamily = FontFamily.Monospace, fontSize = 11.sp) }
+        Server.logs.takeLast(150).asReversed().forEach { Text(it, color = Green, fontFamily = FontFamily.Monospace, fontSize = 11.sp) }
     }
 }

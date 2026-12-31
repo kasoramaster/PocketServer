@@ -1,0 +1,55 @@
+package com.noizelabs.pocketserver
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+
+class Palette(val name: String, val accent: Color, val deep: Color, val ink: Color, val top: Color, val card: Color)
+
+val THEMES = listOf(
+    Palette("Emerald", Color(0xFF39E87C), Color(0xFF00A862), Color(0xFF03140B), Color(0xFF0B3D24), Color(0xFF103A26)),
+    Palette("Ocean", Color(0xFF4FC3FF), Color(0xFF2F6BFF), Color(0xFF03101C), Color(0xFF0B2A4A), Color(0xFF12314F)),
+    Palette("Violet", Color(0xFFC08CFF), Color(0xFF7B4DFF), Color(0xFF10061C), Color(0xFF2A124A), Color(0xFF311B52)),
+    Palette("Amber", Color(0xFFFFC14D), Color(0xFFFF8A00), Color(0xFF170E02), Color(0xFF402800), Color(0xFF45300A)),
+    Palette("Crimson", Color(0xFFFF6B7D), Color(0xFFD61F45), Color(0xFF1A0408), Color(0xFF4A0D19), Color(0xFF4F1420)))
+
+var theme by mutableStateOf(THEMES[0])
+
+val Green get() = theme.accent
+val Ink get() = theme.ink
+val Surf get() = theme.ink
+val Muted = Color(0xFFA5B0AD)
+val Back get() = Brush.verticalGradient(listOf(theme.top, theme.ink, Color.Black))
+val Go get() = Brush.horizontalGradient(listOf(theme.accent, theme.deep))
+val Panel get() = Brush.linearGradient(listOf(theme.card, theme.ink))
+
+@Composable
+fun SectionLabel(text: String) =
+    Text(text.uppercase(), Modifier.padding(top = 12.dp, start = 4.dp), color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+
+@Composable
+fun NavCard(glyph: String, title: String, sub: String, modifier: Modifier = Modifier.fillMaxWidth(), active: Boolean = false, click: () -> Unit) =
+    Row(modifier.clip(RoundedCornerShape(16.dp)).background(Panel).clickable(onClick = click).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(Go), Alignment.Center) { Text(glyph, color = Ink, fontWeight = FontWeight.Bold) }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(sub, color = if (active) Green else Muted, fontSize = 11.sp)
+        }
+    }
+
+@Composable
+fun ThemePicker(save: (String) -> Unit) = THEMES.forEach { p ->
+    NavCard(if (p === theme) "✓" else "", p.name, if (p === theme) "Selected" else "Tap to use", active = p === theme) {
+        theme = p; save(p.name)
+    }
+}
