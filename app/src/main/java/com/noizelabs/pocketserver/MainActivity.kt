@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     fun App() {
         var tab by remember { mutableIntStateOf(0) }
+        var updates by remember { mutableStateOf(false) }
         openServers = { tab = 1 }
         UpdateDialog(this)
         val notify = rememberLauncherForActivityResult(RequestPermission()) {}
@@ -121,7 +122,7 @@ class MainActivity : ComponentActivity() {
                     1 -> Servers()
                     2 -> Projects()
                     3 -> Tools()
-                    else -> {
+                    else -> if (updates) UpdatesScreen(applicationContext) { updates = false } else {
                         Title("Settings", "Configure your PocketServer environment.")
                         Item("Storage", "Allow access to pockethtdocs") { allowFiles() }
                         val perf = getSharedPreferences("perf", MODE_PRIVATE)
@@ -142,8 +143,8 @@ class MainActivity : ComponentActivity() {
                         Item("Background running", "Exempt from battery limits") { allowBackground() }
                         Item("Network & ports", "Edit ports on the Servers tab") { tab = 1 }
                         Item("Appearance", "Green and black") {}
-                        Item("Check for updates", "Looks at GitHub Releases") { checkUpdate(applicationContext) { _, url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
-                        Item("About PocketServer", "Version 1.1 · Noize Labs") {}
+                        Item("Updates and release notes", "Version ${appVersion(applicationContext)}") { updates = true }
+                        Item("About PocketServer", "Version ${appVersion(applicationContext)} · Noize Labs") {}
                     }
                 }
             }
