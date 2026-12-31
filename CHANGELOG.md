@@ -1,10 +1,9 @@
 ## Added
-- Update download and install inside the app
-- Version numbers and release notes screen
+- Redis screen with password, configuration, log and command console
+- PHP Redis extension (Default PHP, if available)
 
 ## Fixed
-- PHP restarts after a version change
-- pip certificate error
+- PHP errors now appear in the logs
 
 ## Removed
 - Nothing

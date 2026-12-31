@@ -11,7 +11,7 @@ index = {}
 for block in get("dists/stable/main/binary-aarch64/Packages").decode().split("\n\n"):
     d = dict(l.split(": ", 1) for l in block.splitlines() if ": " in l and l[0] != " ")
     if d: index[d["Package"]] = d
-todo, seen, libs, done = list(BINS), set(), {}, {}
+todo, seen, libs, done = list(BINS) + ["php-redis"], set(), {}, {}
 while todo:
     name = todo.pop()
     if name in seen or name not in index: continue
@@ -52,7 +52,12 @@ urllib.request.urlretrieve("https://files.phpmyadmin.net/phpMyAdmin/5.2.3/phpMyA
 shutil.copy(deb("git") / "libexec/git-core/git-remote-http", jni / "libgitremote.so")
 lib = next((deb("python") / "lib").glob("python3.*"))
 shutil.rmtree(lib / "test", ignore_errors=True)
-shutil.copytree(deb("python-pip") / "lib" / lib.name, lib, dirs_exist_ok=True, ignore_dangling_symlinks=True)
+shutil.copytree(deb("python-pip") / "lib" / lib.name, lib, dirs_exist_ok=True)
 shutil.make_archive(str(assets / "python"), "zip", lib.parent, lib.name)
 for src, out in (("mariadb", "libmariadbcli.so"), ("mariadb-dump", "libmariadbdump.so")):
     shutil.copy(deb("mariadb") / "bin" / src, jni / out)
+shutil.copy(deb("redis") / "bin/redis-cli", jni / "libredis_cli.so")
+if "php-redis" in index:
+    shutil.copy(next((deb("php-redis") / "lib").rglob("redis.so")), jni / "libphpredis.so")
+else:
+    print("php-redis not available")

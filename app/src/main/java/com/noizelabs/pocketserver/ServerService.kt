@@ -217,8 +217,12 @@ class ServerService : Service() {
             val log = File(dir, "server.log").apply { writeText("") }
             fun conf(text: String) = File(dir, "server.conf").apply { writeText(text.trimIndent()) }.path
             when (name) {
-                "redis" -> run(dir, "$native/libredis.so", "--port", "$port", "--bind", "127.0.0.1", "--dir", dir.path,
-                    "--ignore-warnings", "ARM64-COW-BUG")
+                "redis" -> {
+                    val pw = redisPassword(this)
+                    val auth = if (pw.isEmpty()) emptyArray() else arrayOf("--requirepass", pw)
+                    run(dir, "$native/libredis.so", redisConfig(this).path, "--port", "$port", "--bind", "127.0.0.1",
+                        "--dir", dir.path, "--logfile", log.path, "--ignore-warnings", "ARM64-COW-BUG", *auth)
+                }
                 "python" -> {
                     
                     val app = File(root, "python")
@@ -253,7 +257,7 @@ class ServerService : Service() {
                         pm.max_children = ${listOf(1, 2, 4)[mode()]}
                         catch_workers_output = yes
                         clear_env = no
-                    """), "-d", "mysqli.default_socket=$filesDir/mysql.sock", "-d", "pdo_mysql.default_socket=$filesDir/mysql.sock", "-d", "sendmail_path=\"$native/libphp.so -n -d openssl.cafile=${caFile(this)} $filesDir/sendmail.php\"", "-d", "log_errors=On", "-d", "error_log=$log", "-d", "opcache.enable=0", "-d", "sys_temp_dir=$tmp", "-d", "session.save_path=$tmp")
+                    """), "-d", "mysqli.default_socket=$filesDir/mysql.sock", "-d", "pdo_mysql.default_socket=$filesDir/mysql.sock", "-d", "sendmail_path=\"$native/libphp.so -n -d openssl.cafile=${caFile(this)} $filesDir/sendmail.php\"", *(if (File(native, "libphpredis.so").exists() && phpFpm(this) == "libphpfpm.so") arrayOf("-d", "extension=\"$native/libphpredis.so\"") else emptyArray()), "-d", "log_errors=On", "-d", "error_log=$log", "-d", "opcache.enable=0", "-d", "sys_temp_dir=$tmp", "-d", "session.save_path=$tmp")
                 "nginx" -> run(dir, "$native/libnginx.so", "-p", dir.path, "-e", "stderr", "-c", conf("""
                     daemon off; master_process off; pid $dir/pid; error_log stderr;
                     events { worker_connections 64; }

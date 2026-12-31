@@ -216,10 +216,12 @@ class MainActivity : ComponentActivity() {
     @Composable
     fun Servers() {
         if (detail == "mariadb") { MysqlScreen(this); return }
+        if (detail == "redis") { RedisScreen(this); return }
         if (detail == "ftp") { FtpScreen(this); return }
         if (detail == "php") { PhpScreen(this); return }
         if (detail != "") { ServerScreen(detail); return }
         Item("MySQL", "Version, backups, configuration") { detail = "mariadb" }
+        Item("Redis", "Password, configuration and console") { detail = "redis" }
         Item("FTP", "Users, port and access") { detail = "ftp" }
         Item("PHP", "Version, console, configuration and logs") { detail = "php" }
         Title("Servers", "Manage your local services independently.")
