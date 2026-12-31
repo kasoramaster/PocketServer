@@ -1,0 +1,83 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="codemirror.min.css"><link rel="stylesheet" href="material-darker.min.css">
+<style>
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:#03140b;color:#dfe;font:14px sans-serif}
+#bar,#tabs{display:flex;overflow-x:auto;white-space:nowrap;background:linear-gradient(90deg,#103a26,#07140d)}
+button{background:none;border:0;color:#39e87c;padding:10px 12px;font:inherit}
+.tab{color:#8fa899;border-bottom:2px solid transparent}.tab.on{color:#fff;border-color:#39e87c}
+#main{flex:1;display:flex;min-height:0}
+#tree{width:45%;overflow:auto;background:#07140d}#tree button{display:block;width:100%;text-align:left;color:#dfe}
+#edit{flex:1;min-width:0}.CodeMirror{height:100%;font-size:13px;background:#020805!important}
+</style>
+<div id="bar"><button id="toggle">☰ Files</button><button id="save">Save</button><button id="new">New</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="tabkey">Tab</button></div>
+<div id="tabs"></div>
+<div id="main"><div id="tree"></div><div id="edit"></div></div>
+<script src="codemirror.min.js"></script><script src="xml.min.js"></script><script src="javascript.min.js"></script><script src="css.min.js"></script><script src="htmlmixed.min.js"></script><script src="clike.min.js"></script><script src="php.min.js"></script><script src="python.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cm = CodeMirror($('edit'), {lineNumbers: true, theme: 'material-darker', indentUnit: 4, readOnly: true});
+const modes = {html:'htmlmixed', htm:'htmlmixed', css:'css', js:'javascript', json:'application/json', php:'application/x-httpd-php', py:'python', xml:'xml'};
+let tabs = [], current = null, dir = '';
+
+function call(result) { const r = JSON.parse(result); if (r.error) { alert(r.error); return null; } return r.ok; }
+function changed(t) { return !t.doc.isClean(t.saved); }
+function dirty() { return tabs.some(changed); }
+function button(parent, text, click, cls) {
+  const b = document.createElement('button'); b.textContent = text; b.className = cls || ''; b.onclick = click; parent.appendChild(b);
+}
+function drawTabs() {
+  $('tabs').textContent = '';
+  for (const t of tabs) {
+    button($('tabs'), (changed(t) ? '● ' : '') + t.path.split('/').pop(), () => show(t), 'tab' + (t === current ? ' on' : ''));
+    button($('tabs'), '✕', () => close(t));
+  }
+}
+function show(t) {
+  current = t;
+  cm.setOption('readOnly', !t);
+  cm.swapDoc(t ? t.doc : CodeMirror.Doc(''));
+  drawTabs();
+}
+function open(path) {
+  let t = tabs.find(t => t.path === path);
+  if (!t) {
+    const text = call(Files.read(path));
+    if (text === null) return;
+    const doc = CodeMirror.Doc(text, modes[path.split('.').pop().toLowerCase()] || null);
+    t = {path, doc, saved: doc.changeGeneration()};
+    tabs.push(t);
+  }
+  $('tree').style.display = 'none';
+  show(t);
+  cm.refresh();
+}
+function close(t) {
+  if (changed(t) && !confirm('Close without saving?')) return;
+  tabs.splice(tabs.indexOf(t), 1);
+  show(t === current ? tabs[tabs.length - 1] || null : current);
+}
+function list() {
+  const items = call(Files.list(dir));
+  if (items === null) return;
+  $('tree').textContent = '';
+  if (dir) button($('tree'), '← Back', () => { dir = dir.split('/').slice(0, -2).map(p => p + '/').join(''); list(); });
+  for (const f of items) button($('tree'), (f.dir ? '📁 ' : '📄 ') + f.name, () => {
+    if (f.dir) { dir += f.name + '/'; list(); } else open(dir + f.name);
+  });
+}
+$('toggle').onclick = () => { const s = $('tree').style; s.display = s.display === 'none' ? '' : 'none'; if (!s.display) list(); cm.refresh(); };
+$('save').onclick = () => {
+  if (current && call(Files.write(current.path, current.doc.getValue())) !== null) { current.saved = current.doc.changeGeneration(); drawTabs(); }
+};
+$('new').onclick = () => {
+  const name = prompt('New file name (end with / for a folder)');
+  if (!name || call(Files.create(dir + name)) === null) return;
+  list();
+  if (!name.endsWith('/')) open(dir + name);
+};
+$('undo').onclick = () => cm.undo();
+$('redo').onclick = () => cm.redo();
+$('tabkey').onclick = () => { cm.execCommand('insertSoftTab'); cm.focus(); };
+cm.on('change', drawTabs);
+list();
+</script>

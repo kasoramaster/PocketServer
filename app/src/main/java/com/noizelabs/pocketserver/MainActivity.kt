@@ -265,6 +265,9 @@ class MainActivity : ComponentActivity() {
             Item("Adminer", "Start MariaDB and a web server first") { open("adminer/index.php") }
             Item("Database password", "User admin. Tap to copy") { copy(dbPassword(applicationContext)) }
             Item("Add-on: WordPress", "Download into pockethtdocs") { wordpress() }
+            Item("Code editor", "Tabs and highlighting for pockethtdocs") {
+                if (canUseFiles()) startActivity(Intent(this@MainActivity, EditorActivity::class.java)) else allowFiles()
+            }
             listOf("File manager", "Terminal", "Git", "Scheduler", "No-IP", "Mail").forEach { n -> Item(n, "Open") { tool = n } }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -61,3 +61,9 @@ if "php-redis" in index:
     shutil.copy(next((deb("php-redis") / "lib").rglob("redis.so")), jni / "libphpredis.so")
 else:
     print("php-redis not available")
+(assets / "editor").mkdir(exist_ok=True)
+for path in ("codemirror.min.js", "codemirror.min.css", "theme/material-darker.min.css", "mode/xml/xml.min.js",
+             "mode/javascript/javascript.min.js", "mode/css/css.min.js", "mode/htmlmixed/htmlmixed.min.js",
+             "mode/clike/clike.min.js", "mode/php/php.min.js", "mode/python/python.min.js"):
+    req = urllib.request.Request("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/" + path, headers={"User-Agent": "PocketServer-build"})
+    (assets / "editor" / path.split("/")[-1]).write_bytes(urllib.request.urlopen(req).read())

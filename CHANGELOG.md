@@ -1,9 +1,8 @@
 ## Added
-- Redis screen with password, configuration, log and command console
-- PHP Redis extension (Default PHP, if available)
+- Code editor with tabs, file browser and syntax highlighting
 
 ## Fixed
-- PHP errors now appear in the logs
+- Nothing
 
 ## Removed
 - Nothing
