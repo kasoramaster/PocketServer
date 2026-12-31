@@ -8,8 +8,10 @@ apk add --no-cache zlib-static >/dev/null 2>&1 || true
 curl -fsSL "https://www.php.net/distributions/php-$V.tar.gz" | tar xz -C /tmp
 cd "/tmp/php-$V"
 # Android kills apps that use the old accept syscall, so call accept4 (242 on arm64)
-sed -i 's/= accept(listen_socket, \(.*\));/= syscall(242, listen_socket, \1, 0);/' main/fastcgi.c
-grep -q 'syscall(242' main/fastcgi.c
+F=main/fastcgi.c
+[ -f $F ] || F=sapi/fpm/fpm/fastcgi.c   # PHP 5.6
+sed -i 's/= accept(\([^,]*\), \(.*\));/= syscall(242, \1, \2, 0);/' $F
+grep -q 'syscall(242' $F
 ./configure --disable-all --disable-cgi --disable-phpdbg --without-pear --enable-cli --enable-fpm \
   --enable-mysqlnd --with-mysqli=mysqlnd --enable-pdo --with-pdo-mysql=mysqlnd \
   --enable-session --enable-json --enable-ctype --enable-filter --enable-tokenizer \
