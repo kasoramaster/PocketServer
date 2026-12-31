@@ -22,15 +22,15 @@ val THEMES = listOf(
     Palette("Amber", Color(0xFFFFC14D), Color(0xFFFF8A00), Color(0xFF170E02), Color(0xFF402800), Color(0xFF45300A)),
     Palette("Crimson", Color(0xFFFF6B7D), Color(0xFFD61F45), Color(0xFF1A0408), Color(0xFF4A0D19), Color(0xFF4F1420)))
 
-var theme by mutableStateOf(THEMES[0])
+var palette by mutableStateOf(THEMES[0])
 
-val Green get() = theme.accent
-val Ink get() = theme.ink
-val Surf get() = theme.ink
+val Green get() = palette.accent
+val Ink get() = palette.ink
+val Surf get() = palette.ink
 val Muted = Color(0xFFA5B0AD)
-val Back get() = Brush.verticalGradient(listOf(theme.top, theme.ink, Color.Black))
-val Go get() = Brush.horizontalGradient(listOf(theme.accent, theme.deep))
-val Panel get() = Brush.linearGradient(listOf(theme.card, theme.ink))
+val Back get() = Brush.verticalGradient(listOf(palette.top, palette.ink, Color.Black))
+val Go get() = Brush.horizontalGradient(listOf(palette.accent, palette.deep))
+val Panel get() = Brush.linearGradient(listOf(palette.card, palette.ink))
 
 @Composable
 fun SectionLabel(text: String) =
@@ -49,7 +49,7 @@ fun NavCard(glyph: String, title: String, sub: String, modifier: Modifier = Modi
 
 @Composable
 fun ThemePicker(save: (String) -> Unit) = THEMES.forEach { p ->
-    NavCard(if (p === theme) "✓" else "", p.name, if (p === theme) "Selected" else "Tap to use", active = p === theme) {
-        theme = p; save(p.name)
+    NavCard(if (p === palette) "✓" else "", p.name, if (p === palette) "Selected" else "Tap to use", active = p === palette) {
+        palette = p; save(p.name)
     }
 }

@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         enableEdgeToEdge()
-        theme = THEMES.firstOrNull { it.name == getSharedPreferences("ui", MODE_PRIVATE).getString("theme", "") } ?: THEMES[0]
+        palette = THEMES.firstOrNull { it.name == getSharedPreferences("ui", MODE_PRIVATE).getString("theme", "") } ?: THEMES[0]
         setContent { MaterialTheme(darkColorScheme(primary = Green, onPrimary = Ink, background = Color.Black, surface = Surf)) { App() } }
     }
 
@@ -226,7 +226,7 @@ class MainActivity : ComponentActivity() {
         var mode by remember { mutableIntStateOf(perf.getInt("mode", 1)) }
         Title("Settings", "")
         SectionLabel("Appearance")
-        NavCard("◐", "Theme", theme.name) { detail = "themes" }
+        NavCard("◐", "Theme", palette.name) { detail = "themes" }
         NavCard("●", "Floating bubble", "Tap to turn on or off") {
             if (!Settings.canDrawOverlays(this@MainActivity))
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
