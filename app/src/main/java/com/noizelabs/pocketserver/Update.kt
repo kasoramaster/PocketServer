@@ -32,7 +32,7 @@ fun releases(done: (List<Release>) -> Unit) = thread {
             val r = a.getJSONObject(i)
             val n = r.getString("tag_name").removePrefix("build-").toIntOrNull() ?: return@mapNotNull null
             val files = r.getJSONArray("assets")
-            if (files.length() == 0) null else Release("1.1.$n", 100 + n, r.optString("body"), files.getJSONObject(0).getString("browser_download_url"))
+            if (files.length() == 0) null else Release(r.optString("name"), 100 + n, r.optString("body"), files.getJSONObject(0).getString("browser_download_url"))
         }.sortedByDescending { it.code }
         Server.main.post { done(list) }
     } catch (e: Exception) { Server.log("Update check failed: ${e.message}") }

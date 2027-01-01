@@ -53,6 +53,6 @@ jobs:
         with: { pattern: "db-*", path: db, merge-multiple: true }
       - run: if [ -d db/jni ]; then cp db/jni/* app/src/main/jniLibs/arm64-v8a/; cp db/assets/* app/src/main/assets/; fi
       - run: gradle assembleDebug
-      - run: gh release create build-${{ github.run_number }} app/build/outputs/apk/debug/app-debug.apk --title "1.1.${{ github.run_number }}" --notes-file CHANGELOG.md
+      - run: gh release create build-${{ github.run_number }} app/build/outputs/apk/debug/app-debug.apk --title "$(cat VERSION)" --notes-file CHANGELOG.md
         env:
           GH_TOKEN: ${{ github.token }}
