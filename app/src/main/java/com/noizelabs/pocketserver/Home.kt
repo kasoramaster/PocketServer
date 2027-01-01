@@ -127,7 +127,9 @@ private fun Doc(vararg sections: Pair<String, String>) = sections.forEach { (tit
 @Composable
 fun MainActivity.About() {
     Title("About PocketServer", "Version ${appVersion(applicationContext)} · Noize Labs")
-    Doc("How it works" to "Servers run inside the app as separate processes, without root. A foreground service keeps them running. Put websites in pockethtdocs, one folder per project.",
+    Doc("What is PocketServer?" to "PocketServer turns your Android phone into a local web development server, with no root or computer. Build and test PHP, Node.js and Python projects with databases, a code editor and terminals, all in one app by Noize Labs.",
+        "Who it is for" to "Students and developers who want to learn, build and test websites on their phone.",
+        "How it works" to "Servers run inside the app as separate processes, without root. A foreground service keeps them running. Put websites in pockethtdocs, one folder per project.",
         "Web" to "Nginx, Apache and lighttpd share PHP-FPM and your files. Apache reads .htaccess fully.",
         "Apps and data" to "Node.js, Python, MariaDB and Redis each use their own port.",
         "Tools" to "FTP, scheduler, terminals, code editor, Composer, npm, pip, Git and an optional AI assistant.",

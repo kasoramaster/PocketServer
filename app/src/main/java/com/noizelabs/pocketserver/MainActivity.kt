@@ -138,6 +138,7 @@ class MainActivity : ComponentActivity() {
         val tool = route.removePrefix("tool:")
         when (route) {
             "ai" -> AiScreen(this)
+            "cpanel" -> { TextButton({ detail = "" }) { Text("‹ Back") }; ControlPanel(this) }
             "copier" -> { TextButton({ detail = "" }) { Text("‹ Back") }; CopierScreen(this) }
             "components", "addons", "about", "privacy" -> { TextButton({ detail = "" }) { Text("‹ Back") }; when (route) { "components" -> Components(); "addons" -> AddOns(); "about" -> About(); else -> Privacy() } }
             "apps" -> AppsScreen(this)
@@ -150,7 +151,7 @@ class MainActivity : ComponentActivity() {
             else -> {
                 TextButton({ detail = "" }) { Text("‹ Back") }
                 when (route) {
-                    "themes" -> { Title("Themes", "Pick your colour."); ThemePicker { getSharedPreferences("ui", MODE_PRIVATE).edit().putString("theme", it).apply() } }
+                    "themes" -> { Title("Themes", "Pick your colour."); ThemePicker { getSharedPreferences("ui", MODE_PRIVATE).edit().putString("theme", it).apply(); hideBubble(applicationContext); if (Server.running.isNotEmpty()) showBubble(applicationContext) } }
                     "projects" -> Projects()
                     "logs" -> Logs()
                     else -> {
@@ -231,6 +232,7 @@ class MainActivity : ComponentActivity() {
         NavCard("#", "Linux terminal", "Alpine Linux with apk and sudo") { if (canUseFiles()) startActivity(Intent(this, TerminalActivity::class.java)) else allowFiles() }
         NavCard("{}", "Code editor", "Tabs and highlighting") { editor() }
         listOf("Terminal", "Git", "File manager").forEach { NavCard(tools[it]!!, it, "Open") { detail = "tool:$it" } }
+        NavCard("cP", "Control panel", "Databases, disk usage, project backups") { detail = "cpanel" }
         SectionLabel("Database")
         NavCard("PM", "phpMyAdmin", "Start MariaDB and a web server") { installPma() }
         NavCard("Ad", "Adminer", "Start MariaDB and a web server") { open("adminer/index.php") }

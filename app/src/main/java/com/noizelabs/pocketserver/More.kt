@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable
 import android.provider.Settings
 import android.view.*
 import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
 import java.io.File
 import kotlin.concurrent.thread
 import kotlin.math.abs
@@ -43,10 +44,11 @@ private var bubble: View? = null
 
 fun showBubble(c: Context) {
     if (bubble != null || !Settings.canDrawOverlays(c) || !c.getSharedPreferences("perf", 0).getBoolean("bubble", false)) return
-    val size = (52 * c.resources.displayMetrics.density).toInt()
+    val size = (38 * c.resources.displayMetrics.density).toInt()
+    val colors = THEMES.firstOrNull { it.name == c.getSharedPreferences("ui", 0).getString("theme", "") } ?: THEMES[0]
     val view = TextView(c).apply {
-        text = ">_"; textSize = 18f; gravity = Gravity.CENTER; setTextColor(0xFF03140B.toInt())
-        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF7CFF9B.toInt(), 0xFF00A862.toInt()))
+        text = ">_"; textSize = 13f; gravity = Gravity.CENTER; setTextColor(colors.ink.toArgb())
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(colors.accent.toArgb(), colors.deep.toArgb()))
             .apply { shape = GradientDrawable.OVAL }
     }
     val params = WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,

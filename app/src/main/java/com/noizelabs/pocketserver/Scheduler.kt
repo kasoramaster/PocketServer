@@ -1,7 +1,9 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.noizelabs.pocketserver
 
 import android.content.Context
 import android.os.Environment
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -94,6 +96,20 @@ fun Scheduler(c: Context) {
     var message by remember { mutableStateOf("") }
     fun valid() = runCatching { due(cron, Calendar.getInstance()) }.isSuccess
     fun update(new: List<JSONObject>) { list = new; save(c, new) }
+    var editing by remember { mutableIntStateOf(-1) }
+    var newCron by remember { mutableStateOf("") }
+    var newCommand by remember { mutableStateOf("") }
+    list.getOrNull(editing)?.let { job ->
+        val isCommand = job.getString("action") == "command"
+        val ok = runCatching { due(newCron, Calendar.getInstance()) }.isSuccess && (!isCommand || newCommand.isNotBlank())
+        AlertDialog(onDismissRequest = { editing = -1 }, title = { Text("Edit job ${editing + 1}") },
+            text = { Column { Field(newCron, "Cron expression") { newCron = it }; if (isCommand) Field(newCommand, "Command") { newCommand = it } } },
+            confirmButton = { TextButton({
+                update(list.mapIndexed { n, j -> if (n == editing) JSONObject(j.toString()).put("cron", newCron).put("command", newCommand) else j })
+                editing = -1
+            }, enabled = ok) { Text("Save") } },
+            dismissButton = { TextButton({ editing = -1 }) { Text("Cancel") } })
+    }
 
     if (browse != "") {
         Browser(browse) { f ->
@@ -140,7 +156,9 @@ fun Scheduler(c: Context) {
         list.forEachIndexed { i, job ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val what = job.getString("action").let { if (it == "command") job.getString("command") else "$it servers" }
-                Text("id ${i + 1}: ${job.getString("cron")} --- $what", Modifier.weight(1f), color = Color.White, maxLines = 2)
+                Text("id ${i + 1}: ${job.getString("cron")} --- $what", Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = {
+                    editing = i; newCron = job.getString("cron"); newCommand = job.getString("command")
+                }), color = Color.White, maxLines = 2)
                 Checkbox(job.getBoolean("active"), { on -> update(list.mapIndexed { n, j -> if (n == i) JSONObject(j.toString()).put("active", on) else j }) })
                 TextButton({ update(list.filterIndexed { n, _ -> n != i }) }) { Text("✕") }
             }

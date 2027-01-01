@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: ["5.6.40", "7.3.33", "7.4.33", "8.0.30", "8.1.34", "8.2.37", "8.3.38", "8.4.29", "8.5.14", "8.6.1"]
+        v: ["8.3.38", "8.4.29"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{id: "104", os: "3.12"}, {id: "106", os: "3.16"}, {id: "1011", os: "3.19"}, {id: "114", os: "3.21"}]
+        include: [{id: "114", os: "3.21"}]
     steps:
       - uses: actions/checkout@v4
       - run: docker run --rm -v "$PWD:/src" alpine:${{ matrix.os }} sh /src/tools/build_db.sh ${{ matrix.id }}
@@ -53,6 +53,9 @@ jobs:
         with: { pattern: "db-*", path: db, merge-multiple: true }
       - run: if [ -d db/jni ]; then cp db/jni/* app/src/main/jniLibs/arm64-v8a/; cp db/assets/* app/src/main/assets/; fi
       - run: gradle assembleDebug
-      - run: gh release create build-${{ github.run_number }} app/build/outputs/apk/debug/app-debug.apk --title "$(cat VERSION)" --notes-file CHANGELOG.md
+      - run: |
+          V=$(cat VERSION)
+          cp app/build/outputs/apk/debug/app-debug.apk "PocketServer-$V.apk"
+          gh release create build-${{ github.run_number }} "PocketServer-$V.apk" --title "$V" --notes-file CHANGELOG.md
         env:
           GH_TOKEN: ${{ github.token }}
