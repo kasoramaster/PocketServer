@@ -101,10 +101,19 @@ class MainActivity : ComponentActivity() {
         val notify = rememberLauncherForActivityResult(RequestPermission()) {}
         LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notify.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
         UpdateDialog(this)
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(4000)
+            kotlin.concurrent.thread {
+                runCatching {
+                    val lib = File(pythonHome(applicationContext), "lib").listFiles()!!.first()
+                    if (!File(lib, "site-packages/flask").exists()) shell(applicationContext, "pip install flask", "")
+                }.onFailure { Server.log("Flask setup: ${it.message}") }
+            }
+        }
         BackHandler(detail != "" || tab != 0) { if (detail != "") detail = "" else tab = 0 }
         Scaffold(containerColor = Color.Black, contentWindowInsets = WindowInsets.safeDrawing, bottomBar = {
             NavigationBar(containerColor = Ink) {
-                listOf("Home" to "⌂", "Servers" to "▣", "Tools" to "⌘", "Settings" to "⚙").forEachIndexed { i, t ->
+                listOf("Home" to "⌂", "Servers" to "▣", "Tools" to "⌘", "Logs" to "≡", "Settings" to "⚙").forEachIndexed { i, t ->
                     NavigationBarItem(tab == i, { tab = i; detail = "" }, { Text(t.second, fontSize = 20.sp) }, label = { Text(t.first) })
                 }
             }
@@ -113,9 +122,10 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxSize().background(Back).padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (detail != "") Route(detail) else when (tab) {
-                        0 -> Home()
+                        0 -> Dashboard()
                         1 -> Servers()
                         2 -> Tools()
+                        3 -> Logs()
                         else -> SettingsPage()
                     }
                 }
@@ -128,6 +138,7 @@ class MainActivity : ComponentActivity() {
         val tool = route.removePrefix("tool:")
         when (route) {
             "ai" -> AiScreen(this)
+            "components", "addons", "about", "privacy" -> { TextButton({ detail = "" }) { Text("‹ Back") }; when (route) { "components" -> Components(); "addons" -> AddOns(); "about" -> About(); else -> Privacy() } }
             "apps" -> AppsScreen(this)
             "php" -> PhpScreen(this)
             "mariadb" -> MysqlScreen(this)
@@ -211,6 +222,9 @@ class MainActivity : ComponentActivity() {
     fun Tools() {
         Title("Tools", "Grouped by task.")
         val board = androidx.compose.ui.platform.LocalClipboardManager.current
+        SectionLabel("Extend")
+        NavCard("↓", "Components", "Install missing packages") { detail = "components" }
+        NavCard("+", "Add-ons", "Apps and starters") { detail = "addons" }
         SectionLabel("Develop")
         NavCard("#", "Linux terminal", "Alpine Linux with apk and sudo") { if (canUseFiles()) startActivity(Intent(this, TerminalActivity::class.java)) else allowFiles() }
         NavCard("{}", "Code editor", "Tabs and highlighting") { editor() }
@@ -249,6 +263,8 @@ class MainActivity : ComponentActivity() {
             mode = (mode + 1) % 3; perf.edit().putInt("mode", mode).apply()
         }
         SectionLabel("About")
+        NavCard("i", "About", "How PocketServer works") { detail = "about" }
+        NavCard("§", "Privacy policy", "What the app accesses") { detail = "privacy" }
         NavCard("↑", "Updates and release notes", "Version ${appVersion(applicationContext)}") { detail = "updates" }
     }
 

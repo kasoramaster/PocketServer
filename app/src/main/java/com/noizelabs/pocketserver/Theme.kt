@@ -16,6 +16,9 @@ import androidx.compose.ui.unit.*
 class Palette(val name: String, val accent: Color, val deep: Color, val ink: Color, val top: Color, val card: Color)
 
 val THEMES = listOf(
+    Palette("Purple Neon", Color(0xFFB44CFF), Color(0xFF4A3CFF), Color(0xFF07041A), Color(0xFF1B0B4D), Color(0xFF1C1250)),
+    Palette("AMOLED Green", Color(0xFF22F06A), Color(0xFF00A843), Color(0xFF000000), Color(0xFF000000), Color(0xFF0A2413)),
+    Palette("Netflix Red", Color(0xFFFF2B36), Color(0xFFB00610), Color(0xFF000000), Color(0xFF2A0003), Color(0xFF2B0508)),
     Palette("Emerald", Color(0xFF39E87C), Color(0xFF00A862), Color(0xFF03140B), Color(0xFF0B3D24), Color(0xFF103A26)),
     Palette("Ocean", Color(0xFF4FC3FF), Color(0xFF2F6BFF), Color(0xFF03101C), Color(0xFF0B2A4A), Color(0xFF12314F)),
     Palette("Violet", Color(0xFFC08CFF), Color(0xFF7B4DFF), Color(0xFF10061C), Color(0xFF2A124A), Color(0xFF311B52)),
