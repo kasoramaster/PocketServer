@@ -212,6 +212,7 @@ class MainActivity : ComponentActivity() {
         Title("Tools", "Grouped by task.")
         val board = androidx.compose.ui.platform.LocalClipboardManager.current
         SectionLabel("Develop")
+        NavCard("#", "Linux terminal", "Alpine Linux with apk and sudo") { if (canUseFiles()) startActivity(Intent(this, TerminalActivity::class.java)) else allowFiles() }
         NavCard("{}", "Code editor", "Tabs and highlighting") { editor() }
         listOf("Terminal", "Git", "File manager").forEach { NavCard(tools[it]!!, it, "Open") { detail = "tool:$it" } }
         SectionLabel("Database")

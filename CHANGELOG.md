@@ -1,8 +1,8 @@
 ## Added
-- Apps screen for long-running projects, with auto restart
+- Full terminal with Bash, tabs and an extra key row
 
 ## Fixed
-- App icon uses PNG images
+- Nothing
 
 ## Removed
-- Nothing
+- Old line-by-line Linux terminal

@@ -11,7 +11,7 @@ index = {}
 for block in get("dists/stable/main/binary-aarch64/Packages").decode().split("\n\n"):
     d = dict(l.split(": ", 1) for l in block.splitlines() if ": " in l and l[0] != " ")
     if d: index[d["Package"]] = d
-todo, seen, libs, done = list(BINS) + ["php-redis"], set(), {}, {}
+todo, seen, libs, done = list(BINS) + ["php-redis", "proot"], set(), {}, {}
 while todo:
     name = todo.pop()
     if name in seen or name not in index: continue
@@ -67,3 +67,10 @@ for path in ("codemirror.min.js", "codemirror.min.css", "theme/material-darker.m
              "mode/clike/clike.min.js", "mode/php/php.min.js", "mode/python/python.min.js"):
     req = urllib.request.Request("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/" + path, headers={"User-Agent": "PocketServer-build"})
     (assets / "editor" / path.split("/")[-1]).write_bytes(urllib.request.urlopen(req).read())
+usr = deb("proot")
+shutil.copy(usr / "bin/proot", jni / "libproot.so")
+shutil.copy(usr / "libexec/proot/loader", jni / "libprootloader.so")
+urllib.request.urlretrieve("https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/alpine-minirootfs-3.21.0-aarch64.tar.gz", assets / "rootfs.bin")
+(assets / "term").mkdir(exist_ok=True)
+for url in ("@xterm/xterm@5.5.0/lib/xterm.js", "@xterm/xterm@5.5.0/css/xterm.css", "@xterm/addon-fit@0.10.0/lib/addon-fit.js"):
+    urllib.request.urlretrieve("https://cdn.jsdelivr.net/npm/" + url, assets / "term" / url.split("/")[-1])

@@ -1,0 +1,65 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="xterm.css">
+<style>
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:#000;color:#eee;font:14px sans-serif}
+#top,#keys{display:flex;background:#0b1d13}button{background:none;border:0;color:#39e87c;padding:12px 10px;font:inherit}
+#tabs{flex:1;overflow-x:auto;white-space:nowrap}.on{border-bottom:2px solid #39e87c;color:#fff}
+#screens{flex:1;min-height:0}.screen{height:100%}
+#keys{overflow-x:auto}#keys button{flex:1 0 12.5%;background:#122419;color:#fff;border:1px solid #000}#keys .held{background:#39e87c;color:#000}
+</style>
+<div id="top"><button onclick="Term.exit()">←</button><div id="tabs"></div><button onclick="add()">＋</button></div>
+<div id="screens"></div><div id="keys"></div>
+<script src="xterm.js"></script><script src="addon-fit.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let sessions = {}, current = null, next = 1;
+const mods = {CTRL: false, ALT: false};
+const keys = {ESC: '\x1b', TAB: '\t', CTRL: null, ALT: null, '←': 'D', '↑': 'A', '↓': 'B', '→': 'C', '|': '|', '/': '/', '-': '-', '~': '~', HOME: 'H', END: 'F', 'PG↑': '\x1b[5~', 'PG↓': '\x1b[6~'};
+function clearMods() { for (const m in mods) { mods[m] = false; $(m).classList.remove('held'); } }
+function input(data) {
+  if (mods.CTRL && data.length === 1) data = String.fromCharCode(data.toUpperCase().charCodeAt(0) & 31);
+  if (mods.ALT) data = '\x1b' + data;
+  clearMods(); Term.write(current, data);
+}
+for (const [name, value] of Object.entries(keys)) {
+  const b = document.createElement('button'); b.textContent = b.id = name; $('keys').appendChild(b);
+  b.onpointerdown = e => e.preventDefault();   // keeps the keyboard open
+  b.onclick = () => {
+    if (name in mods) { mods[name] = !mods[name]; b.classList.toggle('held', mods[name]); }
+    else if ('ABCDHF'.includes(value) && value.length === 1) {
+      const app = sessions[current].term.modes.applicationCursorKeysMode;
+      const mod = mods.CTRL ? 5 : mods.ALT ? 3 : 0;
+      clearMods(); Term.write(current, mod ? `\x1b[1;${mod}${value}` : (app ? '\x1bO' : '\x1b[') + value);
+    } else input(value);
+    sessions[current].term.focus();
+  };
+}
+function show(id) {
+  current = id; $('tabs').textContent = '';
+  for (const key in sessions) {
+    const s = sessions[key], on = +key === id;
+    s.el.style.display = on ? '' : 'none';
+    const tab = document.createElement('button'); tab.textContent = 'bash ' + key; tab.className = on ? 'on' : ''; tab.onclick = () => show(+key);
+    const x = document.createElement('button'); x.textContent = '✕'; x.onclick = () => close(+key);
+    $('tabs').append(tab, x);
+  }
+  sessions[id].fit.fit(); sessions[id].term.focus();
+}
+function add() {
+  const id = next++, el = document.createElement('div'); el.className = 'screen'; $('screens').appendChild(el);
+  const term = new Terminal({fontSize: 13, cursorBlink: true, scrollback: 3000, theme: {cursor: '#39e87c'}});
+  const fit = new FitAddon.FitAddon(); term.loadAddon(fit); term.open(el);
+  sessions[id] = {term, fit, el}; show(id);
+  term.onData(input);
+  term.onResize(size => Term.resize(id, size.cols, size.rows));
+  Term.start(id, term.cols, term.rows);
+}
+function close(id) {
+  Term.kill(id); sessions[id].term.dispose(); sessions[id].el.remove(); delete sessions[id];
+  const left = Object.keys(sessions);
+  if (left.length) show(+left[left.length - 1]); else Term.exit();
+}
+function out(id, b64) { if (sessions[id]) sessions[id].term.write(Uint8Array.from(atob(b64), c => c.charCodeAt(0))); }
+window.onresize = () => { if (current && sessions[current]) sessions[current].fit.fit(); };
+add();
+</script>
