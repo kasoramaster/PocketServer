@@ -138,6 +138,7 @@ class MainActivity : ComponentActivity() {
         val tool = route.removePrefix("tool:")
         when (route) {
             "ai" -> AiScreen(this)
+            "copier" -> { TextButton({ detail = "" }) { Text("‹ Back") }; CopierScreen(this) }
             "components", "addons", "about", "privacy" -> { TextButton({ detail = "" }) { Text("‹ Back") }; when (route) { "components" -> Components(); "addons" -> AddOns(); "about" -> About(); else -> Privacy() } }
             "apps" -> AppsScreen(this)
             "php" -> PhpScreen(this)
@@ -223,6 +224,7 @@ class MainActivity : ComponentActivity() {
         Title("Tools", "Grouped by task.")
         val board = androidx.compose.ui.platform.LocalClipboardManager.current
         SectionLabel("Extend")
+        NavCard("⧉", "Website copier", "Save a site for offline use") { if (canUseFiles()) detail = "copier" else allowFiles() }
         NavCard("↓", "Components", "Install missing packages") { detail = "components" }
         NavCard("+", "Add-ons", "Apps and starters") { detail = "addons" }
         SectionLabel("Develop")

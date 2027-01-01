@@ -17,6 +17,7 @@ class Palette(val name: String, val accent: Color, val deep: Color, val ink: Col
 
 val THEMES = listOf(
     Palette("Purple Neon", Color(0xFFB44CFF), Color(0xFF4A3CFF), Color(0xFF07041A), Color(0xFF1B0B4D), Color(0xFF1C1250)),
+    Palette("Glassmorphism", Color(0xFF8FD3FF), Color(0xFF5A8CFF), Color(0xFF0A1433), Color(0xFF2B4FA8), Color(0x33FFFFFF)),
     Palette("AMOLED Green", Color(0xFF22F06A), Color(0xFF00A843), Color(0xFF000000), Color(0xFF000000), Color(0xFF0A2413)),
     Palette("Netflix Red", Color(0xFFFF2B36), Color(0xFFB00610), Color(0xFF000000), Color(0xFF2A0003), Color(0xFF2B0508)),
     Palette("Emerald", Color(0xFF39E87C), Color(0xFF00A862), Color(0xFF03140B), Color(0xFF0B3D24), Color(0xFF103A26)),
@@ -31,9 +32,11 @@ val Green get() = palette.accent
 val Ink get() = palette.ink
 val Surf get() = palette.ink
 val Muted = Color(0xFFA5B0AD)
-val Back get() = Brush.verticalGradient(listOf(palette.top, palette.ink, Color.Black))
+private val glass get() = palette.name == "Glassmorphism"
+val Back get() = Brush.linearGradient(if (glass) listOf(Color(0xFF2B4FA8), Color(0xFF6B3FA8), Color(0xFF0A1433), Color(0xFF1E7FA8)) else listOf(palette.top, palette.ink, Color.Black))
 val Go get() = Brush.horizontalGradient(listOf(palette.accent, palette.deep))
-val Panel get() = Brush.linearGradient(listOf(palette.card, palette.ink))
+val Panel get() = Brush.linearGradient(if (glass) listOf(Color(0x40FFFFFF), Color(0x14FFFFFF)) else listOf(palette.card, palette.ink))
+val Edge get() = if (glass) Color(0x55FFFFFF) else Color.Transparent
 
 @Composable
 fun SectionLabel(text: String) =
@@ -41,7 +44,7 @@ fun SectionLabel(text: String) =
 
 @Composable
 fun NavCard(glyph: String, title: String, sub: String, modifier: Modifier = Modifier.fillMaxWidth(), active: Boolean = false, click: () -> Unit) =
-    Row(modifier.clip(RoundedCornerShape(16.dp)).background(Panel).clickable(onClick = click).padding(14.dp),
+    Row(modifier.clip(RoundedCornerShape(16.dp)).background(Panel).border(1.dp, Edge, RoundedCornerShape(16.dp)).clickable(onClick = click).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(Go), Alignment.Center) { Text(glyph, color = Ink, fontWeight = FontWeight.Bold) }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
