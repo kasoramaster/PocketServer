@@ -24,7 +24,7 @@ function input(data) {
 for (const [name, value] of Object.entries(keys)) {
   const b = document.createElement('button'); b.textContent = b.id = name; $('keys').appendChild(b);
   b.onpointerdown = e => e.preventDefault();   // keeps the keyboard open
-  b.onclick = () => {
+  const press = () => {
     if (name in mods) { mods[name] = !mods[name]; b.classList.toggle('held', mods[name]); }
     else if ('ABCDHF'.includes(value) && value.length === 1) {
       const app = sessions[current].term.modes.applicationCursorKeysMode;
@@ -33,6 +33,13 @@ for (const [name, value] of Object.entries(keys)) {
     } else input(value);
     sessions[current].term.focus();
   };
+  let timer;   // holding an arrow repeats it
+  const release = () => { clearTimeout(timer); clearInterval(timer); };
+  b.onclick = () => { if (!'ABCD'.includes(value || ' ')) press(); };
+  if (value && 'ABCD'.includes(value)) {
+    b.onpointerdown = e => { e.preventDefault(); release(); press(); timer = setTimeout(() => timer = setInterval(press, 80), 400); };
+    b.onpointerup = b.onpointercancel = b.onpointerleave = release;
+  }
 }
 function show(id) {
   current = id; $('tabs').textContent = '';

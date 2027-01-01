@@ -54,12 +54,12 @@ class TerminalActivity : Activity() {
                 val root = installAlpine(applicationContext)
                 htdocs().mkdirs()
                 val native = applicationInfo.nativeLibraryDir
-                val script = File(filesDir, "pty.py")
-                assets.open("pty.py").use { i -> script.outputStream().use { i.copyTo(it) } }
+                val script = File(filesDir.also { File(it, "pty.py").delete() }, "ptybridge.py")
+                assets.open("ptybridge.py").use { i -> script.outputStream().use { i.copyTo(it) } }
                 val builder = ProcessBuilder("$native/libpythonbin.so", script.path, "$cols", "$rows",
                     "$native/libproot.so", "-0", "--link2symlink", "--kill-on-exit", "-r", root.path,
                     "-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "${htdocs()}:/htdocs", "-w", "/root",
-                    "/usr/bin/env", "-i", "HOME=/root", "TERM=xterm-256color", "LANG=C.UTF-8",
+                    "/usr/bin/env", "-i", "HOME=/root", "TERM=xterm-256color", "LANG=C.UTF-8", "PROMPT_COMMAND=history -a",
                     "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "/bin/sh", "-c",
                     "command -v bash >/dev/null || apk add bash; command -v bash >/dev/null && exec bash -l; exec sh -l")
                     .redirectErrorStream(true)
@@ -91,7 +91,15 @@ class TerminalActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        web = WebView(this)
+        // Ask the keyboard for plain keystrokes, so it doesn't hold back the word being typed
+        web = object : WebView(this) {
+            override fun onCreateInputConnection(attrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
+                val connection = super.onCreateInputConnection(attrs)
+                attrs.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                return connection
+            }
+        }
         web.settings.javaScriptEnabled = true
         web.addJavascriptInterface(Bridge(), "Term")
         val root = FrameLayout(this)
