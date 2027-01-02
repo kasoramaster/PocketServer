@@ -70,7 +70,6 @@ fun MainActivity.Dashboard() {
             }
         }) { Text("Public IP: $publicIp") }
     }
-    NavCard("DX", "DeepX assistant", "Voice and screen control") { startActivity(Intent(this@Dashboard, ai.skydive.agent.MainActivity::class.java)) }
     SectionLabel("Quick access")
     listOf(listOf("PHP" to "php", "Database" to "mariadb", "Apps" to "apps"), listOf("Projects" to "projects", "Scheduler" to "tool:Scheduler", "Files" to "tool:File manager"),
         listOf("Add-ons" to "addons", "Components" to "components", "Assistant" to "ai")).forEach { row ->
@@ -128,7 +127,9 @@ private fun Doc(vararg sections: Pair<String, String>) = sections.forEach { (tit
 @Composable
 fun MainActivity.About() {
     Title("About PocketServer", "Version ${appVersion(applicationContext)} · Noize Labs")
-    Doc("How it works" to "Servers run inside the app as separate processes, without root. A foreground service keeps them running. Put websites in pockethtdocs, one folder per project.",
+    Doc("What is PocketServer?" to "PocketServer turns your Android phone into a local web development server, with no root or computer. Build and test PHP, Node.js and Python projects with databases, a code editor and terminals, all in one app by Noize Labs.",
+        "Who it is for" to "Students and developers who want to learn, build and test websites on their phone.",
+        "How it works" to "Servers run inside the app as separate processes, without root. A foreground service keeps them running. Put websites in pockethtdocs, one folder per project.",
         "Web" to "Nginx, Apache and lighttpd share PHP-FPM and your files. Apache reads .htaccess fully.",
         "Apps and data" to "Node.js, Python, MariaDB and Redis each use their own port.",
         "Tools" to "FTP, scheduler, terminals, code editor, Composer, npm, pip, Git and an optional AI assistant.",
@@ -142,7 +143,6 @@ fun MainActivity.Privacy() {
     Doc("Your data" to "Projects, databases, logs and settings are stored on your phone. The app has no accounts, ads or analytics.",
         "Internet connections" to "GitHub for update checks when the app opens. Package sites when you install components, including Flask, which is installed automatically if missing. api.ipify.org when you detect your public IP. No-IP, mail servers and your AI provider when you use those features. Your own scripts can connect anywhere.",
         "AI assistant" to "Only the text in the message box is sent, to the provider you choose, when you tap Send. That provider's own policy applies. Your API key is stored encrypted.",
-        "DeepX assistant" to "Optional. With the permissions you grant, it can use the microphone, see and control the screen, read notifications and contacts, place calls, send SMS and access files. Data it needs for a request may be sent to the AI provider you configure.",
         "Screen reading" to "Optional. It reads the screen only when you hold the bubble, skips password fields and cannot tap or type.",
         "Storage and sharing" to "All-files access is used for pockethtdocs and backups. Other apps with storage access can read those folders.",
         "Your control" to "Turn off permissions in Android settings, and delete data by removing those folders or uninstalling the app.",
